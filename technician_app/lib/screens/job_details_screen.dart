@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:image_picker/image_picker.dart';
 import '../models/job.dart';
 import '../services/api_service.dart';
 import '../core/theme.dart';
@@ -162,12 +163,21 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
           _showError(result['message']);
         }
       } else if (_job.status.toLowerCase() == 'in-progress') {
-        // Get GPS
+        // Upload photo and check out
+        final picker = ImagePicker();
+        final XFile? image = await picker.pickImage(source: ImageSource.camera);
+        if (image == null) {
+          setState(() => _isLoading = false);
+          return;
+        }
+
         setState(() {
-          _statusMessage = "Acquiring GPS location...";
+          _statusMessage = "Uploading photo...";
         });
-        final position = await _getCurrentLocation();
-        if (position == null) {
+        
+        final uploadResult = await ApiService.uploadJobPhoto(_job.id, image.path);
+        if (!uploadResult['success']) {
+          _showError(uploadResult['message']);
           setState(() => _isLoading = false);
           return;
         }
@@ -176,6 +186,13 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
         setState(() {
           _statusMessage = "Sending checkout logs...";
         });
+        
+        final position = await _getCurrentLocation();
+        if (position == null) {
+          setState(() => _isLoading = false);
+          return;
+        }
+
         final result = await ApiService.checkOut(_job.id, position.latitude, position.longitude);
         if (result['success']) {
           setState(() {
@@ -202,6 +219,97 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
         } else {
           _showError(result['message']);
         }
+      } else if (_job.status.toLowerCase() == 'paused') {
+        setState(() {
+          _statusMessage = "Acquiring GPS location...";
+        });
+        final position = await _getCurrentLocation();
+        if (position == null) {
+          setState(() => _isLoading = false);
+          return;
+        }
+        
+        setState(() {
+          _statusMessage = "Resuming job...";
+        });
+        final result = await ApiService.resumeJob(_job.id, position.latitude, position.longitude);
+        if (result['success']) {
+          setState(() {
+            _job = Job(
+              id: _job.id,
+              clientName: _job.clientName,
+              clientPhone: _job.clientPhone,
+              serviceAddress: _job.serviceAddress,
+              latitude: _job.latitude,
+              longitude: _job.longitude,
+              issueDescription: _job.issueDescription,
+              status: 'in-progress',
+              assignedTo: _job.assignedTo,
+              scheduledAt: _job.scheduledAt,
+            );
+          });
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Job resumed successfully!'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        } else {
+          _showError(result['message']);
+        }
+      }
+    } catch (e) {
+      _showError('Unexpected error: $e');
+    } finally {
+      setState(() {
+        _isLoading = false;
+        _statusMessage = null;
+      });
+    }
+  }
+
+  Future<void> _pauseJob() async {
+    setState(() {
+      _isLoading = true;
+      _statusMessage = "Acquiring GPS location...";
+    });
+
+    try {
+      final position = await _getCurrentLocation();
+      if (position == null) {
+        setState(() => _isLoading = false);
+        return;
+      }
+
+      setState(() {
+        _statusMessage = "Pausing job...";
+      });
+      final result = await ApiService.pauseJob(_job.id, position.latitude, position.longitude);
+      if (result['success']) {
+        setState(() {
+          _job = Job(
+            id: _job.id,
+            clientName: _job.clientName,
+            clientPhone: _job.clientPhone,
+            serviceAddress: _job.serviceAddress,
+            latitude: _job.latitude,
+            longitude: _job.longitude,
+            issueDescription: _job.issueDescription,
+            status: 'paused',
+            assignedTo: _job.assignedTo,
+            scheduledAt: _job.scheduledAt,
+          );
+        });
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Job paused successfully!'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      } else {
+        _showError(result['message']);
       }
     } catch (e) {
       _showError('Unexpected error: $e');
@@ -243,9 +351,13 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
       icon = Icons.location_on;
       buttonColor = Colors.orange;
     } else if (status == 'in-progress') {
-      label = 'Check Out';
-      icon = Icons.check_circle_outline;
+      label = 'Complete Job & Upload Photo';
+      icon = Icons.camera_alt;
       buttonColor = Colors.green;
+    } else if (status == 'paused') {
+      label = 'Resume Job';
+      icon = Icons.play_arrow;
+      buttonColor = Colors.purple;
     } else {
       return Container(
         height: 56,
@@ -270,8 +382,9 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
       );
     }
 
-    return SizedBox(
+    Widget mainButton = SizedBox(
       height: 56,
+      width: double.infinity,
       child: ElevatedButton.icon(
         onPressed: _isLoading ? null : _handleAction,
         style: ElevatedButton.styleFrom(
@@ -291,6 +404,30 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
         label: Text(_isLoading ? (_statusMessage ?? 'Processing...') : label),
       ),
     );
+
+    if (status == 'in-progress') {
+      return Column(
+        children: [
+          mainButton,
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 56,
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _isLoading ? null : _pauseJob,
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: Colors.orange),
+                foregroundColor: Colors.orange,
+              ),
+              icon: const Icon(Icons.pause),
+              label: const Text('Pause Job'),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return mainButton;
   }
 
   @override
@@ -369,6 +506,79 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                           ),
                         ],
                       ),
+                      if (_job.jobType != null || _job.category != null || _job.teamId != null) ...[
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            if (_job.jobType != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: _job.jobType == 'personal' ? Colors.purple.withValues(alpha: 0.2) : Colors.teal.withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: _job.jobType == 'personal' ? Colors.purple : Colors.teal,
+                                  ),
+                                ),
+                                child: Text(
+                                  _job.jobType!.toUpperCase(),
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: _job.jobType == 'personal' ? Colors.purpleAccent : Colors.tealAccent,
+                                  ),
+                                ),
+                              ),
+                            if (_job.category != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.secondary.withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: AppTheme.secondary,
+                                  ),
+                                ),
+                                child: Text(
+                                  _job.category!.toUpperCase(),
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppTheme.secondaryAccent,
+                                  ),
+                                ),
+                              ),
+                            if (_job.teamId != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: Colors.pink.withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: Colors.pink,
+                                  ),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.groups, size: 12, color: Colors.pinkAccent),
+                                    SizedBox(width: 4),
+                                    Text(
+                                      'TEAM JOB',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.pinkAccent,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 20),
                       Text(
                         _job.clientName,

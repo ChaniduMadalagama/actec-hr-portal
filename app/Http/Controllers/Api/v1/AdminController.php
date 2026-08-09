@@ -82,7 +82,10 @@ class AdminController extends Controller
             'longitude' => 'required|numeric|between:-180,180',
             'issueDescription' => 'required|string',
             'assignedTo' => 'nullable|exists:users,id',
+            'teamId' => 'nullable|exists:teams,id',
             'scheduledAt' => 'required|date',
+            'jobType' => 'nullable|in:personal,subcontract',
+            'category' => 'nullable|string|max:100',
         ]);
 
         // Convert key names from camelCase (API request payload) to snake_case (DB columns)
@@ -94,11 +97,14 @@ class AdminController extends Controller
             'longitude' => $validated['longitude'],
             'issue_description' => $validated['issueDescription'],
             'assigned_to' => $validated['assignedTo'] ?? null,
+            'team_id' => $validated['teamId'] ?? null,
             'scheduled_at' => $validated['scheduledAt'],
             'status' => 'pending',
+            'job_type' => $validated['jobType'] ?? 'personal',
+            'category' => $validated['category'] ?? null,
         ]);
 
-        $job->load('technician');
+        $job->load(['technician', 'team']);
 
         return response()->json(new JobResource($job), 201);
     }
@@ -145,6 +151,28 @@ class AdminController extends Controller
             'message' => 'Password reset successfully.',
             'username' => $user->username,
             'password' => $plainPassword,
+        ], 200);
+    }
+
+    /**
+     * Admin manual override for Overtime (OT) hours.
+     */
+    public function overrideTimeLog(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'ot_hours' => 'required|numeric|min:0',
+        ]);
+
+        $log = \App\Models\TimeLog::findOrFail($id);
+        
+        $log->update([
+            'ot_hours' => $validated['ot_hours'],
+            'is_manual_override' => true,
+        ]);
+
+        return response()->json([
+            'message' => 'Time log updated successfully.',
+            'timeLog' => new TimeLogResource($log),
         ], 200);
     }
 }

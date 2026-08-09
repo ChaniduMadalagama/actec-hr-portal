@@ -36,6 +36,14 @@ Route::get('/time-logs', function () {
     return view('time_logs');
 });
 
+Route::get('/teams', function () {
+    return view('teams');
+});
+
+Route::get('/workshops', function () {
+    return view('workshops');
+});
+
 Route::get('/settings', function () {
     return view('settings');
 });

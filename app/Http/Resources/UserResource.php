@@ -21,6 +21,10 @@ class UserResource extends JsonResource
             'username' => $this->username,
             'role' => $this->role,
             'currentStatus' => $this->current_status,
+            'maxOtHours' => $this->max_ot_hours,
+            'lastLat' => $this->last_lat,
+            'lastLng' => $this->last_lng,
+            'lastLocationUpdatedAt' => $this->last_location_updated_at,
             'createdAt' => $this->created_at?->toIso8601String(),
             'updatedAt' => $this->updated_at?->toIso8601String(),
         ];

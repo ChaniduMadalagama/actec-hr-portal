@@ -41,8 +41,14 @@ class EloquentJobRepository implements JobRepositoryInterface
 
     public function getAssignedJobs(int $technicianId): Collection
     {
-        return Job::where('assigned_to', $technicianId)
-            ->whereIn('status', ['pending', 'in-route', 'in-progress'])
+        return Job::where(function($query) use ($technicianId) {
+                $query->where('assigned_to', $technicianId)
+                      ->orWhereHas('team.members', function($q) use ($technicianId) {
+                          $q->where('users.id', $technicianId);
+                      });
+            })
+            ->whereIn('status', ['pending', 'in-route', 'in-progress', 'paused'])
+            ->with(['technician', 'team.members'])
             ->orderBy('scheduled_at', 'asc')
             ->get();
     }

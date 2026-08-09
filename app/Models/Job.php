@@ -21,6 +21,9 @@ class Job extends Model
         'status',
         'assigned_to',
         'scheduled_at',
+        'job_type',
+        'category',
+        'team_id',
     ];
 
     protected $casts = [
@@ -43,5 +46,13 @@ class Job extends Model
     public function timeLogs(): HasMany
     {
         return $this->hasMany(TimeLog::class);
+    }
+
+    /**
+     * Get the team assigned to this job.
+     */
+    public function team(): BelongsTo
+    {
+        return $this->belongsTo(Team::class);
     }
 }

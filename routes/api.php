@@ -16,6 +16,7 @@ Route::prefix('v1')->group(function () {
     // Authentication Module
     Route::prefix('auth')->group(function () {
         Route::post('login', [AuthController::class, 'login']);
+        Route::post('change-password', [AuthController::class, 'changePassword'])->middleware('auth:sanctum');
         Route::post('logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
     });
 
@@ -29,6 +30,18 @@ Route::prefix('v1')->group(function () {
         Route::get('jobs', [AdminController::class, 'listJobs']);
         
         Route::get('logs/time-tracking', [AdminController::class, 'listTimeTrackingLogs']);
+        Route::post('logs/time-tracking/{id}/override', [AdminController::class, 'overrideTimeLog']);
+        
+        Route::get('leaves', [\App\Http\Controllers\Api\V1\LeaveRequestController::class, 'index']);
+        Route::post('leaves/{id}/status', [\App\Http\Controllers\Api\V1\LeaveRequestController::class, 'updateStatus']);
+
+        // Teams
+        Route::apiResource('teams', \App\Http\Controllers\Api\V1\TeamController::class);
+        Route::post('teams/{id}/sync-members', [\App\Http\Controllers\Api\V1\TeamController::class, 'syncMembers']);
+
+        // Workshops
+        Route::apiResource('workshops', \App\Http\Controllers\Api\V1\WorkshopController::class);
+        Route::post('workshops/allocate', [\App\Http\Controllers\Api\V1\WorkshopController::class, 'allocate']);
     });
 
     // Mobile App Operations (Protected by Sanctum and TechnicianMiddleware)
@@ -38,6 +51,13 @@ Route::prefix('v1')->group(function () {
         Route::post('jobs/{id}/start-route', [TechnicianController::class, 'startRoute']);
         Route::post('jobs/{id}/check-in', [TechnicianController::class, 'checkIn']);
         Route::post('jobs/{id}/check-out', [TechnicianController::class, 'checkOut']);
+        Route::post('jobs/{id}/pause', [\App\Http\Controllers\Api\V1\JobSessionController::class, 'pause']);
+        Route::post('jobs/{id}/resume', [\App\Http\Controllers\Api\V1\JobSessionController::class, 'resume']);
+        Route::post('jobs/{id}/photos', [\App\Http\Controllers\Api\V1\JobPhotoController::class, 'upload']);
+        Route::post('location', [TechnicianController::class, 'updateLocation']);
+        
+        Route::get('leaves', [\App\Http\Controllers\Api\V1\LeaveRequestController::class, 'myLeaves']);
+        Route::post('leaves', [\App\Http\Controllers\Api\V1\LeaveRequestController::class, 'apply']);
     });
 
 });

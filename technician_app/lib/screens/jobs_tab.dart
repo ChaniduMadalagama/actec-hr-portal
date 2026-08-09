@@ -218,6 +218,53 @@ class _JobsTabState extends State<JobsTab> {
                                             ),
                                           ],
                                         ),
+                                        if (job.jobType != null || job.category != null) ...[
+                                          const SizedBox(height: 8),
+                                          Wrap(
+                                            spacing: 8,
+                                            runSpacing: 8,
+                                            children: [
+                                              if (job.jobType != null)
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                                  decoration: BoxDecoration(
+                                                    color: job.jobType == 'personal' ? Colors.purple.withValues(alpha: 0.2) : Colors.teal.withValues(alpha: 0.2),
+                                                    borderRadius: BorderRadius.circular(8),
+                                                    border: Border.all(
+                                                      color: job.jobType == 'personal' ? Colors.purple : Colors.teal,
+                                                    ),
+                                                  ),
+                                                  child: Text(
+                                                    job.jobType!.toUpperCase(),
+                                                    style: TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.bold,
+                                                      color: job.jobType == 'personal' ? Colors.purpleAccent : Colors.tealAccent,
+                                                    ),
+                                                  ),
+                                                ),
+                                              if (job.category != null)
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                                  decoration: BoxDecoration(
+                                                    color: AppTheme.secondary.withValues(alpha: 0.2),
+                                                    borderRadius: BorderRadius.circular(8),
+                                                    border: Border.all(
+                                                      color: AppTheme.secondary,
+                                                    ),
+                                                  ),
+                                                  child: Text(
+                                                    job.category!.toUpperCase(),
+                                                    style: const TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.bold,
+                                                      color: AppTheme.secondaryAccent,
+                                                    ),
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ],
                                         const SizedBox(height: 16),
                                         Text(
                                           job.clientName,

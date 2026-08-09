@@ -179,6 +179,14 @@
             <span class="material-symbols-outlined">engineering</span>
             <span class="font-label-caps">Technicians</span>
         </a>
+        <a class="flex items-center gap-3 px-3 py-3 text-on-surface-variant hover:text-on-surface hover:bg-white/10 rounded-lg transition-all duration-200 {{ Request::is('teams') ? 'sidebar-active font-bold' : '' }}" href="/teams">
+            <span class="material-symbols-outlined">groups</span>
+            <span class="font-label-caps">Teams</span>
+        </a>
+        <a class="flex items-center gap-3 px-3 py-3 text-on-surface-variant hover:text-on-surface hover:bg-white/10 rounded-lg transition-all duration-200 {{ Request::is('workshops') ? 'sidebar-active font-bold' : '' }}" href="/workshops">
+            <span class="material-symbols-outlined">factory</span>
+            <span class="font-label-caps">Workshops</span>
+        </a>
         <a class="flex items-center gap-3 px-3 py-3 text-on-surface-variant hover:text-on-surface hover:bg-white/10 rounded-lg transition-all duration-200 {{ Request::is('time-logs') ? 'sidebar-active font-bold' : '' }}" href="/time-logs">
             <span class="material-symbols-outlined">history</span>
             <span class="font-label-caps">Time &amp; Audit</span>

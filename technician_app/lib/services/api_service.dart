@@ -7,7 +7,7 @@ import '../models/job.dart';
 
 class ApiService {
   static String? _baseUrlOverride;
-  static const String defaultBaseUrl = 'http://192.168.1.4:8000/api/v1';
+  static const String defaultBaseUrl = 'http://192.168.1.15:8000/api/v1';
 
   static Future<String> get baseUrl async {
     if (_baseUrlOverride != null) return _baseUrlOverride!;
@@ -114,6 +114,32 @@ class ApiService {
       print('Error decoding cached user: $e');
     }
     return null;
+  }
+
+  static Future<void> changePassword(
+    String currentPassword,
+    String newPassword,
+    String confirmPassword,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('api_token');
+    if (token == null) throw Exception('Not logged in');
+
+    final response = await _sendRequest(
+      'POST',
+      '/auth/change-password',
+      headers: {'Authorization': 'Bearer $token'},
+      body: jsonEncode({
+        'current_password': currentPassword,
+        'new_password': newPassword,
+        'new_password_confirmation': confirmPassword,
+      }),
+    );
+
+    if (response.statusCode != 200) {
+      final data = jsonDecode(response.body);
+      throw Exception(data['message'] ?? 'Failed to change password');
+    }
   }
 
   static Future<List<Job>> getAssignedJobs() async {
@@ -244,6 +270,208 @@ class ApiService {
       }
     } catch (e) {
       return {'success': false, 'message': 'Connection error: $e'};
+    }
+  }
+
+  static Future<Map<String, dynamic>> pauseJob(
+    int jobId,
+    double lat,
+    double lng,
+  ) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('api_token');
+      if (token == null) return {'success': false, 'message': 'Not logged in'};
+
+      final response = await _sendRequest(
+        'POST',
+        '/tech/jobs/$jobId/pause',
+        headers: {'Authorization': 'Bearer $token'},
+        body: jsonEncode({'latitude': lat, 'longitude': lng}),
+      );
+
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200) {
+        return {'success': true};
+      } else {
+        return {
+          'success': false,
+          'message': data['message'] ?? 'Failed to pause job',
+        };
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Connection error: $e'};
+    }
+  }
+
+  static Future<Map<String, dynamic>> resumeJob(
+    int jobId,
+    double lat,
+    double lng,
+  ) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('api_token');
+      if (token == null) return {'success': false, 'message': 'Not logged in'};
+
+      final response = await _sendRequest(
+        'POST',
+        '/tech/jobs/$jobId/resume',
+        headers: {'Authorization': 'Bearer $token'},
+        body: jsonEncode({'latitude': lat, 'longitude': lng}),
+      );
+
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200) {
+        return {'success': true};
+      } else {
+        return {
+          'success': false,
+          'message': data['message'] ?? 'Failed to resume job',
+        };
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Connection error: $e'};
+    }
+  }
+
+  static Future<Map<String, dynamic>> uploadJobPhoto(
+    int jobId,
+    String imagePath,
+  ) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('api_token');
+      if (token == null) return {'success': false, 'message': 'Not logged in'};
+
+      final base = await baseUrl;
+      final uri = Uri.parse('$base/tech/jobs/$jobId/photos');
+
+      var request = http.MultipartRequest('POST', uri);
+      request.headers['Authorization'] = 'Bearer $token';
+      request.headers['Accept'] = 'application/json';
+
+      request.files.add(await http.MultipartFile.fromPath('photo', imagePath));
+
+      print('📡 --- HTTP MULTIPART REQUEST ---');
+      print('URL: $uri');
+
+      var streamedResponse = await request.send();
+      var response = await http.Response.fromStream(streamedResponse);
+
+      print('📥 --- HTTP RESPONSE ---');
+      print('STATUS : ${response.statusCode}');
+      print('BODY   : ${response.body}');
+
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 201) {
+        return {'success': true, 'photo': data['photo']};
+      } else {
+        return {
+          'success': false,
+          'message': data['message'] ?? 'Failed to upload photo',
+        };
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Connection error: $e'};
+    }
+  }
+
+  static Future<Map<String, dynamic>> applyForLeave(
+    String type,
+    String startDate,
+    String endDate,
+    String reason,
+  ) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('api_token');
+      if (token == null) return {'success': false, 'message': 'Not logged in'};
+
+      final response = await _sendRequest(
+        'POST',
+        '/tech/leaves',
+        headers: {'Authorization': 'Bearer $token'},
+        body: jsonEncode({
+          'leave_type': type,
+          'start_date': startDate,
+          'end_date': endDate,
+          'reason': reason,
+        }),
+      );
+
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 201) {
+        return {'success': true, 'leave': data['leave']};
+      } else {
+        return {
+          'success': false,
+          'message': data['message'] ?? 'Failed to submit leave request',
+        };
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Connection error: $e'};
+    }
+  }
+
+  static Future<List<dynamic>> getMyLeaves() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('api_token');
+      if (token == null) return [];
+
+      final response = await _sendRequest(
+        'GET',
+        '/tech/leaves',
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return data['leaves'] ?? [];
+      }
+    } catch (e) {
+      print('Error fetching leaves: $e');
+    }
+    return [];
+  }
+
+  static Future<List<dynamic>> getAdminTechnicians() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('api_token');
+      if (token == null) return [];
+
+      final response = await _sendRequest(
+        'GET',
+        '/admin/users/technicians',
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return data as List<dynamic>;
+      }
+    } catch (e) {
+      print('Error fetching technicians: $e');
+    }
+    return [];
+  }
+
+  static Future<void> updateLocation(double lat, double lng) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('api_token');
+      if (token == null) return;
+
+      await _sendRequest(
+        'POST',
+        '/tech/location',
+        headers: {'Authorization': 'Bearer $token'},
+        body: jsonEncode({'latitude': lat, 'longitude': lng}),
+      );
+    } catch (e) {
+      print('Location update failed: $e');
     }
   }
 

@@ -44,8 +44,20 @@ class User extends Authenticatable
     /**
      * Get time logs of the user (technician).
      */
-    public function timeLogs(): HasMany
+    public function timeLogs()
     {
         return $this->hasMany(TimeLog::class, 'technician_id');
+    }
+
+    public function teams()
+    {
+        return $this->belongsToMany(Team::class, 'team_user')
+            ->withPivot('is_leader')
+            ->withTimestamps();
+    }
+
+    public function workshopAllocations()
+    {
+        return $this->hasMany(WorkshopAllocation::class);
     }
 }

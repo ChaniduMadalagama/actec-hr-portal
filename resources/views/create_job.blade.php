@@ -143,10 +143,22 @@
                         <span class="material-symbols-outlined text-secondary">ac_unit</span>
                         <h2 class="text-headline-sm font-headline-sm font-semibold text-white">Service Requirements</h2>
                     </div>
-                    <div class="p-6 flex flex-col gap-6">
                         <div>
                             <label class="block text-label-caps font-label-caps text-on-surface-variant mb-1">ISSUE DESCRIPTION</label>
                             <textarea class="w-full bg-[#1A1B3A] border border-white/10 rounded-lg px-4 py-2.5 text-white focus:ring-2 focus:ring-secondary focus:border-transparent outline-none resize-none text-sm" id="issueDescription" placeholder="Provide details of the AC unit malfunction or service requirements..." required rows="4"></textarea>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-label-caps font-label-caps text-on-surface-variant mb-1">JOB TYPE</label>
+                                <select class="w-full bg-[#1A1B3A] border border-white/10 rounded-lg px-4 py-2.5 text-white focus:ring-2 focus:ring-secondary focus:border-transparent outline-none text-sm" id="jobType">
+                                    <option value="personal">Personal Job</option>
+                                    <option value="subcontract">Subcontract Job</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-label-caps font-label-caps text-on-surface-variant mb-1">CATEGORY</label>
+                                <input class="w-full bg-[#1A1B3A] border border-white/10 rounded-lg px-4 py-2.5 text-white focus:ring-2 focus:ring-secondary focus:border-transparent outline-none text-sm" id="category" placeholder="e.g. Repair, Cleaning, Installation" type="text" />
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -173,11 +185,21 @@
                     <div class="px-6 py-4 border-b border-white/10 bg-white/5 flex items-center justify-between">
                         <div class="flex items-center gap-2">
                             <span class="material-symbols-outlined text-secondary">engineering</span>
-                            <h2 class="text-headline-sm font-headline-sm font-semibold text-white">Assign Technician</h2>
+                            <h2 class="text-headline-sm font-headline-sm font-semibold text-white">Assign Dispatch Unit</h2>
                         </div>
                     </div>
+                    
+                    <div class="border-b border-white/10 flex">
+                        <button type="button" class="flex-1 py-3 text-sm font-bold border-b-2 border-secondary text-secondary" id="tabTechsBtn" onclick="switchAssignTab('techs')">Technicians</button>
+                        <button type="button" class="flex-1 py-3 text-sm font-bold border-b-2 border-transparent text-on-surface-variant hover:text-white transition-colors" id="tabTeamsBtn" onclick="switchAssignTab('teams')">Teams</button>
+                    </div>
+
                     <div class="p-4 flex flex-col gap-2 max-h-[320px] overflow-y-auto custom-scrollbar" id="techSelectList">
                         <p class="text-sm text-outline p-4 text-center">Loading technicians...</p>
+                    </div>
+                    
+                    <div class="p-4 flex flex-col gap-2 max-h-[320px] overflow-y-auto custom-scrollbar hidden" id="teamSelectList">
+                        <p class="text-sm text-outline p-4 text-center">Loading teams...</p>
                     </div>
                 </div>
             </div>
@@ -320,18 +342,45 @@
     async function loadTechnicians() {
         const token = localStorage.getItem('api_token');
         try {
-            const response = await fetch('/api/v1/admin/users/technicians', {
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Accept': 'application/json'
-                }
-            });
-            const techs = await response.json();
-            if (response.ok) {
+            const [techRes, teamRes] = await Promise.all([
+                fetch('/api/v1/admin/users/technicians', { headers: { 'Authorization': `Bearer ${token}` } }),
+                fetch('/api/v1/admin/teams', { headers: { 'Authorization': `Bearer ${token}` } })
+            ]);
+            
+            if (techRes.ok) {
+                const techs = await techRes.json();
                 renderTechOptions(techs);
             }
+            if (teamRes.ok) {
+                const teamsData = await teamRes.json();
+                renderTeamOptions(teamsData);
+            }
         } catch (err) {
-            console.error('Error loading technicians:', err);
+            console.error('Error loading data:', err);
+        }
+    }
+
+    function switchAssignTab(tab) {
+        if (tab === 'techs') {
+            document.getElementById('techSelectList').classList.remove('hidden');
+            document.getElementById('teamSelectList').classList.add('hidden');
+            document.getElementById('tabTechsBtn').classList.replace('border-transparent', 'border-secondary');
+            document.getElementById('tabTechsBtn').classList.replace('text-on-surface-variant', 'text-secondary');
+            document.getElementById('tabTeamsBtn').classList.replace('border-secondary', 'border-transparent');
+            document.getElementById('tabTeamsBtn').classList.replace('text-secondary', 'text-on-surface-variant');
+            
+            // Clear team selections
+            document.querySelectorAll('input[name="assignedTeam"]').forEach(el => el.checked = false);
+        } else {
+            document.getElementById('teamSelectList').classList.remove('hidden');
+            document.getElementById('techSelectList').classList.add('hidden');
+            document.getElementById('tabTeamsBtn').classList.replace('border-transparent', 'border-secondary');
+            document.getElementById('tabTeamsBtn').classList.replace('text-on-surface-variant', 'text-secondary');
+            document.getElementById('tabTechsBtn').classList.replace('border-secondary', 'border-transparent');
+            document.getElementById('tabTechsBtn').classList.replace('text-secondary', 'text-on-surface-variant');
+            
+            // Clear tech selections
+            document.querySelectorAll('input[name="assignedTo"]').forEach(el => el.checked = false);
         }
     }
 
@@ -348,7 +397,7 @@
                 : `<span class="px-2 py-1 bg-white/5 text-on-surface-variant text-[9px] font-bold rounded border border-white/10">OFFLINE</span>`;
 
             return `
-                <label class="flex items-center justify-between p-3 border border-white/5 rounded-lg hover:bg-white/[0.02] transition-all cursor-pointer group">
+                <label class="flex items-center justify-between p-3 border border-white/5 rounded-lg hover:bg-white/[0.02] transition-all cursor-pointer group" onchange="switchAssignTab('techs')">
                     <div class="flex items-center gap-3">
                         <input type="radio" name="assignedTo" value="${tech.id}" class="focus:ring-secondary text-secondary bg-[#1A1B3A] border-white/10" />
                         <div>
@@ -357,6 +406,29 @@
                         </div>
                     </div>
                     ${statusLabel}
+                </label>
+            `;
+        }).join('');
+    }
+
+    function renderTeamOptions(teams) {
+        const list = document.getElementById('teamSelectList');
+        if (teams.length === 0) {
+            list.innerHTML = `<p class="text-sm text-outline p-4 text-center">No teams available.</p>`;
+            return;
+        }
+
+        list.innerHTML = teams.map(team => {
+            const count = team.members ? team.members.length : 0;
+            return `
+                <label class="flex items-center justify-between p-3 border border-white/5 rounded-lg hover:bg-white/[0.02] transition-all cursor-pointer group" onchange="switchAssignTab('teams')">
+                    <div class="flex items-center gap-3">
+                        <input type="radio" name="assignedTeam" value="${team.id}" class="focus:ring-secondary text-secondary bg-[#1A1B3A] border-white/10" />
+                        <div>
+                            <div class="text-body-md font-semibold text-white">${escapeHtml(team.name)}</div>
+                            <div class="text-xs text-on-surface-variant">${count} members</div>
+                        </div>
+                    </div>
                 </label>
             `;
         }).join('');
@@ -376,9 +448,14 @@
         const longitude = document.getElementById('longitude').value;
         const issueDescription = document.getElementById('issueDescription').value;
         const scheduledAt = document.getElementById('scheduledAt').value;
+        const jobType = document.getElementById('jobType').value;
+        const category = document.getElementById('category').value;
 
         const selectedTech = document.querySelector('input[name="assignedTo"]:checked');
         const assignedTo = selectedTech ? selectedTech.value : null;
+        
+        const selectedTeam = document.querySelector('input[name="assignedTeam"]:checked');
+        const teamId = selectedTeam ? selectedTeam.value : null;
 
         try {
             const response = await fetch('/api/v1/admin/jobs', {
@@ -396,7 +473,10 @@
                     longitude,
                     issueDescription,
                     scheduledAt,
-                    assignedTo
+                    assignedTo,
+                    teamId,
+                    jobType,
+                    category
                 })
             });
 

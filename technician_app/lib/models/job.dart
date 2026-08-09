@@ -9,6 +9,10 @@ class Job {
   final String status;
   final int assignedTo;
   final DateTime? scheduledAt;
+  final String? jobType;
+  final String? category;
+  final int? teamId;
+  final Map<String, dynamic>? team;
 
   Job({
     required this.id,
@@ -21,6 +25,10 @@ class Job {
     required this.status,
     required this.assignedTo,
     this.scheduledAt,
+    this.jobType,
+    this.category,
+    this.teamId,
+    this.team,
   });
 
   factory Job.fromJson(Map<String, dynamic> json) {
@@ -37,6 +45,10 @@ class Job {
       scheduledAt: json['scheduledAt'] != null
           ? DateTime.tryParse(json['scheduledAt'] as String)
           : null,
+      jobType: json['jobType'] as String?,
+      category: json['category'] as String?,
+      teamId: json['teamId'] as int?,
+      team: json['team'] as Map<String, dynamic>?,
     );
   }
 }

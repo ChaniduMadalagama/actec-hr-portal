@@ -3,6 +3,8 @@ import '../services/api_service.dart';
 import '../models/user.dart';
 import '../core/theme.dart';
 import 'login_screen.dart';
+import 'change_password_screen.dart' as change_password_screen;
+import 'leave_application_screen.dart' as leave_application_screen;
 
 class MoreTab extends StatefulWidget {
   const MoreTab({super.key});
@@ -149,6 +151,48 @@ class _MoreTabState extends State<MoreTab> {
           const SizedBox(height: 10),
           _buildInfoRow('Email Address', _user?.email ?? 'N/A'),
           _buildInfoRow('Current Status', _user?.currentStatus ?? 'N/A'),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            height: 54,
+            child: ElevatedButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const change_password_screen.ChangePasswordScreen()),
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.secondaryAccent.withValues(alpha: 0.1),
+                foregroundColor: AppTheme.secondaryAccent,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: const Text('Change Password', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            height: 54,
+            child: ElevatedButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const leave_application_screen.LeaveApplicationScreen()),
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.blue.withValues(alpha: 0.1),
+                foregroundColor: Colors.blue,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: const Text('Leave Application', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ),
           const SizedBox(height: 24),
 
           // Developer/Admin Configuration
@@ -186,7 +230,7 @@ class _MoreTabState extends State<MoreTab> {
                   controller: _serverUrlController,
                   style: const TextStyle(color: Colors.white, fontSize: 14),
                   decoration: const InputDecoration(
-                    hintText: 'http://192.168.1.4:8000/api/v1',
+                    hintText: 'http://192.168.1.15:8000/api/v1',
                     contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   ),
                 ),
