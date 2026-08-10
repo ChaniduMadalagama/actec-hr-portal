@@ -64,13 +64,13 @@
                 <input class="w-full bg-[#1A1B3A] border border-white/10 rounded-lg px-4 py-3 text-white focus:ring-2 focus:ring-secondary focus:border-transparent outline-none" id="wsAddress" required type="text" />
             </div>
             <div class="grid grid-cols-2 gap-4">
-                <div class="space-y-2">
-                    <label class="font-label-caps text-label-caps text-on-surface-variant block">LATITUDE</label>
-                    <input class="w-full bg-[#1A1B3A] border border-white/10 rounded-lg px-4 py-3 text-white focus:ring-2 focus:ring-secondary focus:border-transparent outline-none" id="wsLat" required type="number" step="any" />
+                <div>
+                    <label class="font-label-caps text-label-caps text-on-surface-variant block mb-1 text-[10px]">LATITUDE (Optional)</label>
+                    <input class="w-full bg-[#1A1B3A] border border-white/10 rounded-lg px-4 py-2.5 text-white focus:ring-2 focus:ring-secondary focus:border-transparent outline-none text-sm" id="wsLat" type="number" step="any" placeholder="e.g. 6.9271" />
                 </div>
-                <div class="space-y-2">
-                    <label class="font-label-caps text-label-caps text-on-surface-variant block">LONGITUDE</label>
-                    <input class="w-full bg-[#1A1B3A] border border-white/10 rounded-lg px-4 py-3 text-white focus:ring-2 focus:ring-secondary focus:border-transparent outline-none" id="wsLng" required type="number" step="any" />
+                <div>
+                    <label class="font-label-caps text-label-caps text-on-surface-variant block mb-1 text-[10px]">LONGITUDE (Optional)</label>
+                    <input class="w-full bg-[#1A1B3A] border border-white/10 rounded-lg px-4 py-2.5 text-white focus:ring-2 focus:ring-secondary focus:border-transparent outline-none text-sm" id="wsLng" type="number" step="any" placeholder="e.g. 79.8612" />
                 </div>
             </div>
             <div class="pt-6 border-t border-white/10 flex justify-end gap-4">

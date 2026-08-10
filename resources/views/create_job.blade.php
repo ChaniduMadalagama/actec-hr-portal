@@ -143,6 +143,7 @@
                         <span class="material-symbols-outlined text-secondary">ac_unit</span>
                         <h2 class="text-headline-sm font-headline-sm font-semibold text-white">Service Requirements</h2>
                     </div>
+                    <div class="p-6 flex flex-col gap-6">
                         <div>
                             <label class="block text-label-caps font-label-caps text-on-surface-variant mb-1">ISSUE DESCRIPTION</label>
                             <textarea class="w-full bg-[#1A1B3A] border border-white/10 rounded-lg px-4 py-2.5 text-white focus:ring-2 focus:ring-secondary focus:border-transparent outline-none resize-none text-sm" id="issueDescription" placeholder="Provide details of the AC unit malfunction or service requirements..." required rows="4"></textarea>

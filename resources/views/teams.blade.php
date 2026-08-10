@@ -189,9 +189,9 @@
     }
 
     function toggleLeaderRadio(techId) {
-        const isChecked = document.getElementById(\`tech_mem_\${techId}\`).checked;
-        const leaderOpt = document.getElementById(\`leader_opt_\${techId}\`);
-        const leaderRadio = document.getElementById(\`tech_lead_\${techId}\`);
+        const isChecked = document.getElementById(`tech_mem_${techId}`).checked;
+        const leaderOpt = document.getElementById(`leader_opt_${techId}`);
+        const leaderRadio = document.getElementById(`tech_lead_${techId}`);
         
         if (isChecked) {
             leaderOpt.classList.remove('opacity-30', 'pointer-events-none');
@@ -221,16 +221,16 @@
             // 1. Create or Update Team Name
             if (teamId) {
                 // Update
-                await fetch(\`/api/v1/admin/teams/\${teamId}\`, {
+                await fetch(`/api/v1/admin/teams/${teamId}`, {
                     method: 'PUT',
-                    headers: { 'Authorization': \`Bearer \${token}\`, 'Content-Type': 'application/json' },
+                    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
                     body: JSON.stringify({ name })
                 });
             } else {
                 // Create
                 const res = await fetch('/api/v1/admin/teams', {
                     method: 'POST',
-                    headers: { 'Authorization': \`Bearer \${token}\`, 'Content-Type': 'application/json' },
+                    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
                     body: JSON.stringify({ name })
                 });
                 const data = await res.json();

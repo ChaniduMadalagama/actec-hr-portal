@@ -8,6 +8,7 @@ import 'dashboard_tab.dart';
 import 'admin_dashboard_screen.dart';
 import 'jobs_tab.dart';
 import 'more_tab.dart';
+import 'time_logs_screen.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
@@ -48,6 +49,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               });
             }),
             const JobsTab(),
+            const TimeLogsScreen(),
             const MoreTab(),
           ];
           if (user?.currentStatus == 'on_duty') {
@@ -83,6 +85,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       case 1:
         return 'Dispatch Orders';
       case 2:
+        return 'Time & OT';
+      case 3:
         return 'System & Settings';
       default:
         return 'LogiFlow';
@@ -157,6 +161,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                     icon: Icon(Icons.assignment_outlined),
                     activeIcon: Icon(Icons.assignment),
                     label: 'Jobs',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.access_time_outlined),
+                    activeIcon: Icon(Icons.access_time_filled),
+                    label: 'Time & OT',
                   ),
                   BottomNavigationBarItem(
                     icon: Icon(Icons.more_horiz_outlined),

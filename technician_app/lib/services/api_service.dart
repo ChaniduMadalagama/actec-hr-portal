@@ -414,6 +414,32 @@ class ApiService {
     }
   }
 
+  static Future<List<dynamic>> getMyTimeLogs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('api_token');
+      if (token == null) return [];
+
+      final response = await _sendRequest(
+        'GET',
+        '/tech/logs/time-tracking',
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map && decoded['data'] != null) {
+          return decoded['data'] as List<dynamic>;
+        } else if (decoded is List) {
+          return decoded;
+        }
+      }
+    } catch (e) {
+      print('Error fetching time logs: $e');
+    }
+    return [];
+  }
+
   static Future<List<dynamic>> getMyLeaves() async {
     try {
       final prefs = await SharedPreferences.getInstance();

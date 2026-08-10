@@ -364,4 +364,18 @@ class TechnicianController extends Controller
 
         return $earthRadius * $c;
     }
+    /**
+     * Get the authenticated technician's own time logs (for OT tracking).
+     */
+    public function myTimeLogs(Request $request)
+    {
+        $user = $request->user();
+        
+        $logs = $this->timeLogRepository->all()
+            ->where('technician_id', $user->id)
+            ->sortByDesc('created_at')
+            ->values();
+
+        return \App\Http\Resources\TimeLogResource::collection($logs);
+    }
 }

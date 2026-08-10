@@ -48,6 +48,18 @@
             <span class="font-body-sm text-secondary bg-white/5 px-2 py-0.5 rounded text-[10px] mb-1">Hours</span>
         </div>
     </div>
+    <div class="glass-card p-6 rounded-2xl flex flex-col justify-between h-32 relative overflow-hidden group border border-secondary/30 bg-secondary/5">
+        <div class="flex justify-between items-start">
+            <p class="font-label-caps text-label-caps text-secondary uppercase text-[11px] font-bold">Total OT Hours</p>
+            <div class="p-2 bg-secondary/20 rounded-lg">
+                <span class="material-symbols-outlined text-secondary text-[20px]">more_time</span>
+            </div>
+        </div>
+        <div class="flex items-end gap-sm">
+            <span id="totalOtHoursText" class="font-headline-xl text-[36px] leading-none text-secondary font-bold">0.0</span>
+            <span class="font-body-sm text-secondary bg-white/5 px-2 py-0.5 rounded text-[10px] mb-1">Hours</span>
+        </div>
+    </div>
     <div class="glass-card p-6 rounded-2xl flex flex-col justify-between h-32 relative overflow-hidden group">
         <div class="flex justify-between items-start">
             <p class="font-label-caps text-label-caps text-outline uppercase text-[11px]">Deviation Alerts</p>
@@ -60,7 +72,7 @@
             <span class="font-body-sm text-error bg-error/10 px-2 py-0.5 rounded text-[10px] mb-1">Requires Audit</span>
         </div>
     </div>
-    <div class="glass-card p-6 rounded-2xl flex flex-col justify-between h-32 relative overflow-hidden group col-span-2">
+    <div class="glass-card p-6 rounded-2xl flex flex-col justify-between h-32 relative overflow-hidden group">
         <div class="flex justify-between items-start">
             <p class="font-label-caps text-label-caps text-outline uppercase text-[11px]">Fleet Security Compliance</p>
             <span class="text-[10px] font-bold text-secondary bg-white/5 px-2 py-0.5 rounded-full">TARGET: 100%</span>
@@ -97,13 +109,14 @@
                     <th class="p-4 font-label-caps text-[11px] text-on-surface-variant uppercase tracking-wider">Client Address</th>
                     <th class="p-4 font-label-caps text-[11px] text-on-surface-variant uppercase tracking-wider">In-Time</th>
                     <th class="p-4 font-label-caps text-[11px] text-on-surface-variant uppercase tracking-wider">Out-Time</th>
-                    <th class="p-4 font-label-caps text-[11px] text-on-surface-variant uppercase tracking-wider text-right">Total Hours</th>
+                    <th class="p-4 font-label-caps text-[11px] text-on-surface-variant uppercase tracking-wider text-right">Reg Hours</th>
+                    <th class="p-4 font-label-caps text-[11px] text-secondary uppercase tracking-wider text-right">OT Hours</th>
                     <th class="p-4 font-label-caps text-[11px] text-on-surface-variant uppercase tracking-wider">Audit Status</th>
                 </tr>
             </thead>
             <tbody id="logsTableBody" class="divide-y divide-white/5">
                 <tr>
-                    <td colspan="8" class="p-4 text-center text-outline">Loading time tracking logs...</td>
+                    <td colspan="9" class="p-4 text-center text-outline">Loading time tracking logs...</td>
                 </tr>
             </tbody>
         </table>
@@ -125,7 +138,7 @@
 
 <!-- Contextual Info Cards -->
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-    <div class="lg:col-span-2 glass-card text-on-primary p-6 rounded-2xl flex items-center justify-between relative overflow-hidden shadow-2xl">
+    <div class="glass-card text-on-primary p-6 rounded-2xl flex items-center justify-between relative overflow-hidden shadow-2xl">
         <div class="relative z-10 space-y-2">
             <h3 class="font-headline-sm text-headline-sm text-white font-bold text-xl">Fleet-wide Security</h3>
             <p class="font-body-md text-slate-300 max-w-xl">LogiFlow performs active geofencing verification. Technician check-in/out coordinates are automatically cross-checked with the job's service address. Any distance deviation exceeding 5 meters triggers a security flag.</p>
@@ -133,6 +146,16 @@
         </div>
         <div class="absolute right-0 top-0 h-full w-1/3 opacity-20 bg-gradient-to-l from-secondary to-transparent pointer-events-none"></div>
         <span class="material-symbols-outlined text-[120px] absolute -right-8 -bottom-8 opacity-10 pointer-events-none text-white">verified_user</span>
+    </div>
+
+    <div class="glass-card p-6 rounded-2xl shadow-2xl">
+        <h3 class="font-headline-sm text-headline-sm text-white mb-4 flex items-center gap-2 font-semibold">
+            <span class="material-symbols-outlined text-secondary">group</span>
+            Individual Overtime
+        </h3>
+        <ul id="individualOtList" class="space-y-3">
+            <li class="py-2 text-center text-on-surface-variant">No data available.</li>
+        </ul>
     </div>
 
     <div class="glass-card p-6 rounded-2xl shadow-2xl">
@@ -150,45 +173,43 @@
 @section('scripts')
 <script>
     let allLogs = [];
+    let allTechs = [];
 
     async function loadLogs() {
         const token = localStorage.getItem('api_token');
         try {
-            const response = await fetch('/api/v1/admin/logs/time-tracking', {
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Accept': 'application/json'
-                }
-            });
-            const logs = await response.json();
-            if (response.ok) {
-                allLogs = logs;
-                populateTechFilter(logs);
-                renderLogs(logs);
+            const [logsRes, techsRes] = await Promise.all([
+                fetch('/api/v1/admin/logs/time-tracking', {
+                    headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' }
+                }),
+                fetch('/api/v1/admin/users/technicians', {
+                    headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' }
+                })
+            ]);
+            
+            if (logsRes.ok && techsRes.ok) {
+                allLogs = await logsRes.json();
+                allTechs = await techsRes.json();
+                populateTechFilter(allTechs);
+                renderLogs(allLogs);
             }
         } catch (err) {
             console.error('Error loading time logs:', err);
         }
     }
 
-    function populateTechFilter(logs) {
+    function populateTechFilter(techs) {
         const select = document.getElementById('filterTech');
         const currentVal = select.value;
         select.innerHTML = '<option value="all">All Technicians</option>';
         
-        const techs = {};
-        logs.forEach(log => {
-            if (log.technician) {
-                techs[log.technician.id] = log.technician.name;
-            }
+        techs.forEach(tech => {
+            const opt = document.createElement('option');
+            opt.value = tech.id;
+            opt.textContent = tech.name;
+            select.appendChild(opt);
         });
 
-        for (const [id, name] of Object.entries(techs)) {
-            const opt = document.createElement('option');
-            opt.value = id;
-            opt.textContent = name;
-            select.appendChild(opt);
-        }
         select.value = currentVal;
     }
 
@@ -200,15 +221,17 @@
         showingLogsText.innerText = `Showing ${logs.length} audit logs`;
 
         if (logs.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-outline">No check-in logs recorded.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="9" class="p-4 text-center text-outline">No check-in logs recorded.</td></tr>`;
             reviewList.innerHTML = `<li class="py-2 text-center text-on-surface-variant">No logs needing review.</li>`;
-            updateStats(0, 0, 100);
+            updateStats(0, 0, 0, 100);
             return;
         }
 
         let totalHours = 0;
+        let totalOtHours = 0;
         let tamperCount = 0;
         let reviewItemsHtml = '';
+        const techOtMap = {};
 
         tbody.innerHTML = logs.map(log => {
             const techName = log.technician ? log.technician.name : 'Unknown';
@@ -217,10 +240,19 @@
             const logDate = log.checkInTime ? new Date(log.checkInTime).toLocaleDateString() : 'N/A';
             const checkIn = log.checkInTime ? new Date(log.checkInTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : 'N/A';
             const checkOut = log.checkOutTime ? new Date(log.checkOutTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : 'N/A';
-            const hoursVal = log.totalHours !== null ? parseFloat(log.totalHours) : 0;
+            const hoursVal = log.regularHours !== null ? parseFloat(log.regularHours) : 0;
+            const otHoursVal = log.otHours !== null ? parseFloat(log.otHours) : 0;
             totalHours += hoursVal;
+            totalOtHours += otHoursVal;
 
-            const hoursDisplay = log.totalHours !== null ? `${log.totalHours} hrs` : 'Active';
+            const regHoursDisplay = log.regularHours !== null ? `${log.regularHours} hrs` : 'Active';
+            const otHoursDisplay = log.otHours !== null ? (log.otHours > 0 ? `<span class="text-secondary font-bold">${log.otHours} hrs</span>` : '0 hrs') : '-';
+
+            // Aggregate OT per technician
+            if (techName && log.otHours !== null && log.otHours > 0) {
+                if (!techOtMap[techName]) techOtMap[techName] = 0;
+                techOtMap[techName] += parseFloat(log.otHours);
+            }
 
             // Security/Tamper Alert Status
             let securityStatus = `<span class="inline-flex items-center gap-1 px-3 py-1 rounded bg-green-500/10 text-green-400 font-body-sm font-semibold border border-green-500/20"><span class="material-symbols-outlined text-sm">check_circle</span>Verified</span>`;
@@ -252,7 +284,8 @@
                     <td class="p-4 font-body-sm text-on-surface-variant max-w-[200px] truncate" title="${escapeHtml(clientAddress)}">${escapeHtml(clientAddress)}</td>
                     <td class="p-4 font-mono text-body-sm">${checkIn}</td>
                     <td class="p-4 font-mono text-body-sm">${checkOut}</td>
-                    <td class="p-4 font-body-md font-bold text-right text-white">${hoursDisplay}</td>
+                    <td class="p-4 font-body-md font-bold text-right text-white">${regHoursDisplay}</td>
+                    <td class="p-4 font-body-md text-right text-white">${otHoursDisplay}</td>
                     <td class="p-4">${securityStatus}</td>
                 </tr>
             `;
@@ -264,12 +297,32 @@
             reviewList.innerHTML = `<li class="py-2 text-center text-on-surface-variant">All check-ins verified. No deviations.</li>`;
         }
 
+        // Render Individual OT List
+        const otListEl = document.getElementById('individualOtList');
+        const sortedTechs = Object.entries(techOtMap).sort((a, b) => b[1] - a[1]);
+        if (sortedTechs.length > 0) {
+            otListEl.innerHTML = sortedTechs.map(([name, hours]) => `
+                <li class="flex items-center justify-between p-3 rounded-lg bg-white/5 border border-white/5">
+                    <div class="flex items-center gap-3">
+                        <div class="h-8 w-8 rounded-full bg-secondary/20 text-secondary flex items-center justify-center font-bold text-xs">
+                            ${escapeHtml(name.substring(0, 2).toUpperCase())}
+                        </div>
+                        <span class="font-body-sm font-semibold text-white">${escapeHtml(name)}</span>
+                    </div>
+                    <span class="font-body-md font-bold text-secondary">${hours.toFixed(1)} hrs</span>
+                </li>
+            `).join('');
+        } else {
+            otListEl.innerHTML = `<li class="py-2 text-center text-on-surface-variant">No overtime recorded in this view.</li>`;
+        }
+
         const compliance = logs.length > 0 ? Math.round(((logs.length - tamperCount) / logs.length) * 100) : 100;
-        updateStats(totalHours, tamperCount, compliance);
+        updateStats(totalHours, totalOtHours, tamperCount, compliance);
     }
 
-    function updateStats(totalHours, tamperCount, compliance) {
+    function updateStats(totalHours, totalOtHours, tamperCount, compliance) {
         document.getElementById('totalHoursText').innerText = totalHours.toFixed(1);
+        document.getElementById('totalOtHoursText').innerText = totalOtHours.toFixed(1);
         document.getElementById('tamperCountText').innerText = tamperCount;
         document.getElementById('complianceText').innerText = `${compliance}%`;
         document.getElementById('complianceBar').style.width = `${compliance}%`;
