@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
 import 'package:geolocator/geolocator.dart';
 import '../core/theme.dart';
 import '../models/user.dart';
 import '../services/api_service.dart';
 import 'dashboard_tab.dart';
 import 'admin_dashboard_screen.dart';
+import 'admin_ot_logs_tab.dart';
+import 'admin_leaves_tab.dart';
 import 'jobs_tab.dart';
 import 'more_tab.dart';
 import 'time_logs_screen.dart';
@@ -39,6 +42,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         if (user?.role == 'admin') {
           _tabs = [
             const AdminDashboardTab(),
+            const AdminOtLogsTab(),
+            const AdminLeavesTab(),
             const MoreTab(),
           ];
         } else {
@@ -78,101 +83,71 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     super.dispose();
   }
 
-  String _getAppBarTitle() {
-    switch (_currentIndex) {
-      case 0:
-        return 'LogiFlow Dispatch';
-      case 1:
-        return 'Dispatch Orders';
-      case 2:
-        return 'Time & OT';
-      case 3:
-        return 'System & Settings';
-      default:
-        return 'LogiFlow';
-    }
-  }
+
 
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Scaffold(
-        backgroundColor: AppTheme.background,
-        body: Center(child: CircularProgressIndicator(color: AppTheme.secondaryAccent)),
+      return const FScaffold(
+        child: Center(child: CircularProgressIndicator(color: AppTheme.secondaryAccent)),
       );
     }
 
     final isAdmin = _user?.role == 'admin';
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
-      appBar: AppBar(
-        title: Text(
-          _getAppBarTitle(),
-          style: const TextStyle(letterSpacing: 1.2, fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: AppTheme.surface,
-        elevation: 0,
-        centerTitle: false,
-      ),
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _tabs,
-      ),
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          border: Border(
-            top: BorderSide(color: Colors.white10, width: 1),
-          ),
-        ),
-        child: BottomNavigationBar(
-          currentIndex: _currentIndex,
-          onTap: (index) {
+      body: FScaffold(
+        footer: FBottomNavigationBar(
+          index: _currentIndex,
+          onChange: (index) {
             setState(() {
               _currentIndex = index;
             });
           },
-          backgroundColor: AppTheme.surface,
-          selectedItemColor: AppTheme.secondaryAccent,
-          unselectedItemColor: AppTheme.textOutline,
-          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-          unselectedLabelStyle: const TextStyle(fontSize: 12),
-          type: BottomNavigationBarType.fixed,
-          items: isAdmin
+          children: isAdmin
               ? const [
-                  BottomNavigationBarItem(
-                    icon: Icon(Icons.dashboard_outlined),
-                    activeIcon: Icon(Icons.dashboard),
-                    label: 'Live Map',
+                  FBottomNavigationBarItem(
+                    icon: Icon(Icons.dashboard),
+                    label: Text('Overview'),
                   ),
-                  BottomNavigationBarItem(
-                    icon: Icon(Icons.more_horiz_outlined),
-                    activeIcon: Icon(Icons.more_horiz),
-                    label: 'More',
+                  FBottomNavigationBarItem(
+                    icon: Icon(Icons.history_toggle_off),
+                    label: Text('Time & OT'),
+                  ),
+                  FBottomNavigationBarItem(
+                    icon: Icon(Icons.event_available),
+                    label: Text('Leaves'),
+                  ),
+                  FBottomNavigationBarItem(
+                    icon: Icon(Icons.more_horiz),
+                    label: Text('More'),
                   ),
                 ]
               : const [
-                  BottomNavigationBarItem(
-                    icon: Icon(Icons.dashboard_outlined),
-                    activeIcon: Icon(Icons.dashboard),
-                    label: 'Dashboard',
+                  FBottomNavigationBarItem(
+                    icon: Icon(Icons.dashboard),
+                    label: Text('Dashboard'),
                   ),
-                  BottomNavigationBarItem(
-                    icon: Icon(Icons.assignment_outlined),
-                    activeIcon: Icon(Icons.assignment),
-                    label: 'Jobs',
+                  FBottomNavigationBarItem(
+                    icon: Icon(Icons.assignment),
+                    label: Text('Jobs'),
                   ),
-                  BottomNavigationBarItem(
-                    icon: Icon(Icons.access_time_outlined),
-                    activeIcon: Icon(Icons.access_time_filled),
-                    label: 'Time & OT',
+                  FBottomNavigationBarItem(
+                    icon: Icon(Icons.access_time_filled),
+                    label: Text('Time & OT'),
                   ),
-                  BottomNavigationBarItem(
-                    icon: Icon(Icons.more_horiz_outlined),
-                    activeIcon: Icon(Icons.more_horiz),
-                    label: 'More',
+                  FBottomNavigationBarItem(
+                    icon: Icon(Icons.more_horiz),
+                    label: Text('More'),
                   ),
                 ],
+        ),
+        child: SafeArea(
+          bottom: false,
+          child: IndexedStack(
+            index: _currentIndex,
+            children: _tabs,
+          ),
         ),
       ),
     );

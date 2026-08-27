@@ -4,24 +4,25 @@ import 'package:url_launcher/url_launcher.dart';
 class NavigationHelper {
   static Future<void> launchGoogleMaps(
     BuildContext context, {
-    required double latitude,
-    required double longitude,
+    double? latitude,
+    double? longitude,
+    String? address,
   }) async {
+    final bool hasCoords = latitude != null && longitude != null && (latitude != 0.0 || longitude != 0.0);
+    final String query = hasCoords ? '$latitude,$longitude' : Uri.encodeComponent(address ?? '');
+
     final List<Map<String, dynamic>> uris = [
+      if (hasCoords)
+        {
+          'uri': Uri.parse('google.navigation:q=$latitude,$longitude'),
+          'mode': LaunchMode.externalNonBrowserApplication,
+        },
       {
-        'uri': Uri.parse('google.navigation:q=$latitude,$longitude'),
-        'mode': LaunchMode.externalNonBrowserApplication,
-      },
-      {
-        'uri': Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$latitude,$longitude&travelmode=driving'),
+        'uri': Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$query&travelmode=driving'),
         'mode': LaunchMode.externalApplication,
       },
       {
-        'uri': Uri.parse('geo:$latitude,$longitude?q=$latitude,$longitude'),
-        'mode': LaunchMode.externalApplication,
-      },
-      {
-        'uri': Uri.parse('https://www.google.com/maps/search/?api=1&query=$latitude,$longitude'),
+        'uri': Uri.parse('https://www.google.com/maps/search/?api=1&query=$query'),
         'mode': LaunchMode.externalApplication,
       },
     ];
@@ -43,12 +44,10 @@ class NavigationHelper {
       }
     }
 
-    // Try a direct launch of the HTTPS web navigation link as a final fallback
-    // (Bypasses package visibility queries on Android 11+)
     if (!launched) {
       try {
         final fallbackUri = Uri.parse(
-          'https://www.google.com/maps/dir/?api=1&destination=$latitude,$longitude&travelmode=driving',
+          'https://www.google.com/maps/search/?api=1&query=$query',
         );
         launched = await launchUrl(fallbackUri, mode: LaunchMode.externalApplication);
       } catch (e) {

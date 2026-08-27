@@ -15,15 +15,6 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::create([
-            'name' => 'Admin Dispatcher',
-            'email' => 'admin@logiflow.com',
-            'username' => 'admin',
-            'password' => bcrypt('AdminPassword123'),
-            'role' => 'admin',
-            'current_status' => 'on_duty',
-        ]);
+        $this->call(FreshTeamSeeder::class);
     }
 }

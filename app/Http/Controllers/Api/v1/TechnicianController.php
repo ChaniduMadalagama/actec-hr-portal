@@ -65,16 +65,18 @@ class TechnicianController extends Controller
     public function updateLocation(Request $request)
     {
         $validated = $request->validate([
-            'latitude' => 'required|numeric|between:-90,90',
-            'longitude' => 'required|numeric|between:-180,180',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
         ]);
 
         $user = $request->user();
-        $user->update([
-            'last_lat' => $validated['latitude'],
-            'last_lng' => $validated['longitude'],
-            'last_location_updated_at' => now(),
-        ]);
+        if (isset($validated['latitude']) && isset($validated['longitude'])) {
+            $user->update([
+                'last_lat' => $validated['latitude'],
+                'last_lng' => $validated['longitude'],
+                'last_location_updated_at' => now(),
+            ]);
+        }
 
         return response()->json([
             'message' => 'Location updated successfully.'
@@ -149,65 +151,36 @@ class TechnicianController extends Controller
 
         $validated = $request->validate([
             'hardware_timestamp' => 'required',
-            'latitude' => 'required|numeric|between:-90,90',
-            'longitude' => 'required|numeric|between:-180,180',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
+            'member_ids' => 'nullable|array',
+            'member_ids.*' => 'integer|exists:users,id',
         ]);
 
-        // Determine expected location (Workshop override if applicable)
-        $expectedLat = (float) $job->latitude;
-        $expectedLng = (float) $job->longitude;
-
-        $activeAllocation = \App\Models\WorkshopAllocation::with('workshop')
-            ->where('user_id', $user->id)
-            ->whereDate('start_date', '<=', Carbon::today())
-            ->where(function($q) {
-                $q->whereNull('end_date')->orWhereDate('end_date', '>=', Carbon::today());
-            })->first();
-
-        if ($activeAllocation && $activeAllocation->workshop) {
-            $expectedLat = (float) $activeAllocation->workshop->latitude;
-            $expectedLng = (float) $activeAllocation->workshop->longitude;
-        }
-
-        // Location check: Haversine distance
-        $distance = $this->calculateDistance(
-            (float) $validated['latitude'],
-            (float) $validated['longitude'],
-            $expectedLat,
-            $expectedLng
-        );
-
-        $maxDistance = (float) env('MAX_ON_SITE_DISTANCE_METERS', 500.0);
-        if ($distance > $maxDistance) {
-            return response()->json([
-                'message' => "Location Validation Failed: You must be on-site to check in. (Current distance: " . round($distance, 1) . "m, Limit: {$maxDistance}m)"
-            ], 400);
-        }
-
-        // Tamper flag detection
         $serverTime = Carbon::now();
         $deviceTime = Carbon::parse($validated['hardware_timestamp']);
         $variance = abs($serverTime->diffInSeconds($deviceTime));
-        $tamperFlag = $variance > 300;
+        $tamperFlag = $variance > 300; 
 
-        // Create check-in log for current user
+        // Check in current user (Leader / Technician)
         $timeLog = $this->timeLogRepository->createCheckIn($job->id, $user->id, [
             'check_in_time' => $serverTime,
-            'check_in_lat' => $validated['latitude'],
-            'check_in_lng' => $validated['longitude'],
+            'check_in_lat' => $validated['latitude'] ?? null,
+            'check_in_lng' => $validated['longitude'] ?? null,
             'device_tamper_flag' => $tamperFlag,
         ]);
         $user->update(['current_status' => 'on_duty']);
 
-        // Team Leader Mass Check-In Logic
+        // Team Leader Selective Check-In Logic
         if ($isTeamMember && $job->team->leader() && $job->team->leader()->id === $user->id) {
+            $selectedIds = $validated['member_ids'] ?? [];
             foreach ($job->team->members as $member) {
-                if ($member->id !== $user->id && !$this->timeLogRepository->hasActiveLog($member->id)) {
+                if ($member->id !== $user->id && in_array($member->id, $selectedIds) && !$this->timeLogRepository->hasActiveLog($member->id)) {
                     $this->timeLogRepository->createCheckIn($job->id, $member->id, [
                         'check_in_time' => $serverTime,
-                        'check_in_lat' => $validated['latitude'],
-                        'check_in_lng' => $validated['longitude'],
-                        'device_tamper_flag' => clone $tamperFlag, // Assumed valid since leader is on-site
+                        'check_in_lat' => $validated['latitude'] ?? null,
+                        'check_in_lng' => $validated['longitude'] ?? null,
+                        'device_tamper_flag' => clone $tamperFlag,
                     ]);
                     $member->update(['current_status' => 'on_duty']);
                 }
@@ -256,40 +229,11 @@ class TechnicianController extends Controller
 
         $validated = $request->validate([
             'hardware_timestamp' => 'required',
-            'latitude' => 'required|numeric|between:-90,90',
-            'longitude' => 'required|numeric|between:-180,180',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
+            'member_ids' => 'nullable|array',
+            'member_ids.*' => 'integer|exists:users,id',
         ]);
-
-        // Determine expected location (Workshop override if applicable)
-        $expectedLat = (float) $job->latitude;
-        $expectedLng = (float) $job->longitude;
-
-        $activeAllocation = \App\Models\WorkshopAllocation::with('workshop')
-            ->where('user_id', $user->id)
-            ->whereDate('start_date', '<=', Carbon::today())
-            ->where(function($q) {
-                $q->whereNull('end_date')->orWhereDate('end_date', '>=', Carbon::today());
-            })->first();
-
-        if ($activeAllocation && $activeAllocation->workshop) {
-            $expectedLat = (float) $activeAllocation->workshop->latitude;
-            $expectedLng = (float) $activeAllocation->workshop->longitude;
-        }
-
-        // Location check: Haversine distance
-        $distance = $this->calculateDistance(
-            (float) $validated['latitude'],
-            (float) $validated['longitude'],
-            $expectedLat,
-            $expectedLng
-        );
-
-        $maxDistance = (float) env('MAX_ON_SITE_DISTANCE_METERS', 500.0);
-        if ($distance > $maxDistance) {
-            return response()->json([
-                'message' => "Location Validation Failed: You must be on-site to check out. (Current distance: " . round($distance, 1) . "m, Limit: {$maxDistance}m)"
-            ], 400);
-        }
 
         $serverTime = Carbon::now();
         $deviceTime = Carbon::parse($validated['hardware_timestamp']);
@@ -311,8 +255,8 @@ class TechnicianController extends Controller
 
             return $this->timeLogRepository->updateCheckOut($job->id, $userId, [
                 'check_out_time' => $serverTime,
-                'check_out_lat' => $validated['latitude'],
-                'check_out_lng' => $validated['longitude'],
+                'check_out_lat' => $validated['latitude'] ?? null,
+                'check_out_lng' => $validated['longitude'] ?? null,
                 'total_hours' => $totalHours,
                 'regular_hours' => $regularHours,
                 'ot_hours' => $otHours,
@@ -324,10 +268,11 @@ class TechnicianController extends Controller
         $timeLog = $checkoutUserLog($user->id, $timeLog, $tamperFlag);
         $user->update(['current_status' => 'off_duty']);
 
-        // Team Leader Mass Check-Out Logic
+        // Team Leader Selective Check-Out Logic
         if ($isTeamMember && $job->team->leader() && $job->team->leader()->id === $user->id) {
+            $selectedIds = $validated['member_ids'] ?? [];
             foreach ($job->team->members as $member) {
-                if ($member->id !== $user->id) {
+                if ($member->id !== $user->id && (empty($selectedIds) || in_array($member->id, $selectedIds))) {
                     $memberLog = $this->timeLogRepository->getActiveLogForJob($job->id, $member->id);
                     if ($memberLog) {
                         $checkoutUserLog($member->id, $memberLog, clone $tamperFlag);

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
 import '../core/theme.dart';
 import '../services/api_service.dart';
 
@@ -64,105 +65,118 @@ class _TimeLogsScreenState extends State<TimeLogsScreen> {
         itemBuilder: (context, index) {
           final log = _logs[index];
           final date = log['checkInTime'] != null ? _formatDate(log['checkInTime']) : 'Active Shift';
-          final regHours = log['regularHours'] != null ? num.parse(log['regularHours'].toString()).toStringAsFixed(1) : '0.0';
-          final otHours = log['otHours'] != null ? num.parse(log['otHours'].toString()).toStringAsFixed(1) : '0.0';
-          final hasOt = log['otHours'] != null && num.parse(log['otHours'].toString()) > 0;
 
-          return Container(
-            margin: const EdgeInsets.only(bottom: 16),
-            decoration: BoxDecoration(
-              color: AppTheme.surface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: hasOt ? AppTheme.secondaryAccent.withOpacity(0.3) : Colors.white10),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.2),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        date,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: hasOt ? AppTheme.secondaryAccent.withOpacity(0.1) : Colors.white10,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          hasOt ? 'OT LOGGED' : 'STANDARD',
-                          style: TextStyle(
-                            color: hasOt ? AppTheme.secondaryAccent : AppTheme.textOutline,
-                            fontSize: 10,
+          double regVal = 0.0;
+          double otVal = 0.0;
+
+          if (log['checkOutTime'] != null) {
+            regVal = double.tryParse(log['regularHours']?.toString() ?? '0') ?? 0.0;
+            otVal = double.tryParse(log['otHours']?.toString() ?? '0') ?? 0.0;
+          } else if (log['checkInTime'] != null) {
+            try {
+              final checkIn = DateTime.parse(log['checkInTime']).toLocal();
+              final elapsedMinutes = DateTime.now().difference(checkIn).inMinutes;
+              final elapsedHours = elapsedMinutes / 60.0;
+              final isWeekend = checkIn.weekday == DateTime.saturday || checkIn.weekday == DateTime.sunday;
+              if (isWeekend) {
+                regVal = 0.0;
+                otVal = elapsedHours;
+              } else {
+                regVal = elapsedHours > 8.0 ? 8.0 : elapsedHours;
+                otVal = elapsedHours > 8.0 ? (elapsedHours - 8.0) : 0.0;
+              }
+            } catch (_) {}
+          }
+
+          final regHours = regVal.toStringAsFixed(1);
+          final otHours = otVal.toStringAsFixed(1);
+          final hasOt = otVal > 0;
+
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: FCard.raw(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          date,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'REGULAR HOURS',
-                              style: TextStyle(color: AppTheme.textOutline, fontSize: 10, fontWeight: FontWeight.bold),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: hasOt ? AppTheme.secondaryAccent.withValues(alpha: 0.1) : Colors.white10,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            hasOt ? 'OT LOGGED' : 'STANDARD',
+                            style: TextStyle(
+                              color: hasOt ? AppTheme.secondaryAccent : AppTheme.textOutline,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '$regHours hrs',
-                              style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
-                      Container(width: 1, height: 40, color: Colors.white10),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'OVERTIME',
-                              style: TextStyle(
-                                color: hasOt ? AppTheme.secondaryAccent : AppTheme.textOutline, 
-                                fontSize: 10, 
-                                fontWeight: FontWeight.bold
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'REGULAR HOURS',
+                                style: TextStyle(color: AppTheme.textOutline, fontSize: 10, fontWeight: FontWeight.bold),
                               ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '$otHours hrs',
-                              style: TextStyle(
-                                color: hasOt ? AppTheme.secondaryAccent : Colors.white, 
-                                fontSize: 20, 
-                                fontWeight: FontWeight.bold
+                              const SizedBox(height: 4),
+                              Text(
+                                '$regHours hrs',
+                                style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                        Container(width: 1, height: 40, color: Colors.white10),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'OVERTIME',
+                                style: TextStyle(
+                                  color: hasOt ? AppTheme.secondaryAccent : AppTheme.textOutline, 
+                                  fontSize: 10, 
+                                  fontWeight: FontWeight.bold
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '$otHours hrs',
+                                style: TextStyle(
+                                  color: hasOt ? AppTheme.secondaryAccent : Colors.white, 
+                                  fontSize: 20, 
+                                  fontWeight: FontWeight.bold
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           );

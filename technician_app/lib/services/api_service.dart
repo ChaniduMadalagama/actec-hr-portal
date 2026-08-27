@@ -7,12 +7,18 @@ import '../models/job.dart';
 
 class ApiService {
   static String? _baseUrlOverride;
-  static const String defaultBaseUrl = 'http://192.168.1.15:8000/api/v1';
+  static const String defaultBaseUrl = 'http://192.168.1.22:8000/api/v1';
 
   static Future<String> get baseUrl async {
     if (_baseUrlOverride != null) return _baseUrlOverride!;
     final prefs = await SharedPreferences.getInstance();
-    _baseUrlOverride = prefs.getString('api_base_url') ?? defaultBaseUrl;
+    final stored = prefs.getString('api_base_url');
+    if (stored == null || stored.contains('192.168.1.15')) {
+      await prefs.setString('api_base_url', defaultBaseUrl);
+      _baseUrlOverride = defaultBaseUrl;
+      return defaultBaseUrl;
+    }
+    _baseUrlOverride = stored;
     return _baseUrlOverride!;
   }
 
@@ -203,25 +209,55 @@ class ApiService {
     }
   }
 
+  static Future<User?> getProfile() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('api_token');
+      if (token == null) return null;
+
+      final response = await _sendRequest(
+        'GET',
+        '/user/profile',
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final user = User.fromJson(data);
+        await prefs.setString('user_profile', jsonEncode(data));
+        return user;
+      }
+    } catch (e) {
+      print('Error fetching profile: $e');
+    }
+    return null;
+  }
+
   static Future<Map<String, dynamic>> checkIn(
     int jobId,
     double lat,
-    double lng,
-  ) async {
+    double lng, {
+    List<int>? memberIds,
+  }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('api_token');
       if (token == null) return {'success': false, 'message': 'Not logged in'};
 
+      final bodyMap = <String, dynamic>{
+        'hardware_timestamp': DateTime.now().toIso8601String(),
+        'latitude': lat,
+        'longitude': lng,
+      };
+      if (memberIds != null && memberIds.isNotEmpty) {
+        bodyMap['member_ids'] = memberIds;
+      }
+
       final response = await _sendRequest(
         'POST',
         '/tech/jobs/$jobId/check-in',
         headers: {'Authorization': 'Bearer $token'},
-        body: jsonEncode({
-          'hardware_timestamp': DateTime.now().toIso8601String(),
-          'latitude': lat,
-          'longitude': lng,
-        }),
+        body: jsonEncode(bodyMap),
       );
 
       final data = jsonDecode(response.body);
@@ -241,22 +277,28 @@ class ApiService {
   static Future<Map<String, dynamic>> checkOut(
     int jobId,
     double lat,
-    double lng,
-  ) async {
+    double lng, {
+    List<int>? memberIds,
+  }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('api_token');
       if (token == null) return {'success': false, 'message': 'Not logged in'};
 
+      final bodyMap = <String, dynamic>{
+        'hardware_timestamp': DateTime.now().toIso8601String(),
+        'latitude': lat,
+        'longitude': lng,
+      };
+      if (memberIds != null && memberIds.isNotEmpty) {
+        bodyMap['member_ids'] = memberIds;
+      }
+
       final response = await _sendRequest(
         'POST',
         '/tech/jobs/$jobId/check-out',
         headers: {'Authorization': 'Bearer $token'},
-        body: jsonEncode({
-          'hardware_timestamp': DateTime.now().toIso8601String(),
-          'latitude': lat,
-          'longitude': lng,
-        }),
+        body: jsonEncode(bodyMap),
       );
 
       final data = jsonDecode(response.body);
@@ -480,6 +522,84 @@ class ApiService {
       }
     } catch (e) {
       print('Error fetching technicians: $e');
+    }
+    return [];
+  }
+
+  static Future<List<dynamic>> getAdminTimeLogs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('api_token');
+      if (token == null) return [];
+
+      final response = await _sendRequest(
+        'GET',
+        '/admin/logs/time-tracking',
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map && decoded['data'] != null) {
+          return decoded['data'] as List<dynamic>;
+        } else if (decoded is List) {
+          return decoded;
+        }
+      }
+    } catch (e) {
+      print('Error fetching admin time logs: $e');
+    }
+    return [];
+  }
+
+  static Future<List<dynamic>> getAdminJobs({String status = 'active'}) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('api_token');
+      if (token == null) return [];
+
+      final response = await _sendRequest(
+        'GET',
+        '/admin/jobs?status=$status',
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map && decoded['data'] != null) {
+          return decoded['data'] as List<dynamic>;
+        } else if (decoded is List) {
+          return decoded;
+        }
+      }
+    } catch (e) {
+      print('Error fetching admin jobs: $e');
+    }
+    return [];
+  }
+
+  static Future<List<dynamic>> getAdminLeaves() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('api_token');
+      if (token == null) return [];
+
+      final response = await _sendRequest(
+        'GET',
+        '/admin/leaves',
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map && decoded['data'] != null) {
+          return decoded['data'] as List<dynamic>;
+        } else if (decoded is List) {
+          return decoded;
+        }
+      }
+    } catch (e) {
+      print('Error fetching admin leaves: $e');
     }
     return [];
   }

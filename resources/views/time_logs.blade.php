@@ -18,19 +18,19 @@
         <p class="font-body-md text-on-surface-variant">Verify precision and maintain compliance across the fleet.</p>
     </div>
     <!-- Filters Bar -->
-    <div class="flex flex-wrap items-center gap-sm bg-surface-container-lowest p-sm rounded-xl border border-white/10 p-2">
+    <div class="flex flex-wrap items-center gap-4 bg-[#1A1B3A] p-4 rounded-xl border border-white/10">
         <div class="flex flex-col">
-            <label class="font-label-caps text-label-caps text-on-surface-variant px-xs mb-xs uppercase text-[10px]">Date</label>
-            <input id="filterDate" class="border-none bg-surface-container-low rounded px-2 py-1 text-body-sm focus:ring-2 focus:ring-secondary text-white" type="date" onchange="applyFilters()" />
+            <label class="font-label-caps text-label-caps text-on-surface-variant px-1 mb-1 uppercase text-[10px]">Date</label>
+            <input id="filterDate" class="border border-white/10 bg-[#14152D] rounded px-3 py-1.5 text-body-sm focus:ring-2 focus:ring-secondary text-white outline-none" type="date" onchange="applyFilters()" />
         </div>
-        <div class="w-px h-8 bg-white/10 mx-sm"></div>
+        <div class="w-px h-8 bg-white/10 mx-4"></div>
         <div class="flex flex-col">
-            <label class="font-label-caps text-label-caps text-on-surface-variant px-xs mb-xs uppercase text-[10px]">Technician</label>
-            <select id="filterTech" class="border-none bg-surface-container-low rounded px-2 py-1 text-body-sm focus:ring-2 focus:ring-secondary min-w-[140px] text-white" onchange="applyFilters()">
-                <option value="all">All Technicians</option>
+            <label class="font-label-caps text-label-caps text-on-surface-variant px-1 mb-1 uppercase text-[10px]">Technician</label>
+            <select id="filterTech" class="border border-white/10 bg-[#14152D] rounded px-3 py-1.5 text-body-sm focus:ring-2 focus:ring-secondary min-w-[160px] text-white outline-none" onchange="applyFilters()">
+                <option value="all" class="bg-[#14152D] text-white">All Technicians</option>
             </select>
         </div>
-        <button class="bg-white/5 text-white h-10 px-4 rounded font-body-sm font-semibold hover:bg-white/10 transition-colors ml-sm border border-white/10" onclick="resetFilters()">Reset</button>
+        <button class="bg-white/5 text-white h-[34px] mt-[18px] px-4 rounded font-body-sm font-semibold hover:bg-white/10 transition-colors ml-4 border border-white/10" onclick="resetFilters()">Reset</button>
     </div>
 </div>
 
@@ -201,12 +201,13 @@
     function populateTechFilter(techs) {
         const select = document.getElementById('filterTech');
         const currentVal = select.value;
-        select.innerHTML = '<option value="all">All Technicians</option>';
+        select.innerHTML = '<option value="all" class="bg-[#14152D] text-white">All Technicians</option>';
         
         techs.forEach(tech => {
             const opt = document.createElement('option');
             opt.value = tech.id;
             opt.textContent = tech.name;
+            opt.className = "bg-[#14152D] text-white";
             select.appendChild(opt);
         });
 

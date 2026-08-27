@@ -5,6 +5,7 @@ class User {
   final String username;
   final String role;
   final String currentStatus;
+  final double? maxOtHours;
 
   User({
     required this.id,
@@ -13,6 +14,7 @@ class User {
     required this.username,
     required this.role,
     required this.currentStatus,
+    this.maxOtHours,
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
@@ -23,6 +25,7 @@ class User {
       username: json['username'] as String,
       role: json['role'] as String,
       currentStatus: json['currentStatus'] as String,
+      maxOtHours: json['maxOtHours'] != null ? double.tryParse(json['maxOtHours'].toString()) : null,
     );
   }
 
@@ -34,6 +37,7 @@ class User {
       'username': username,
       'role': role,
       'currentStatus': currentStatus,
+      'maxOtHours': maxOtHours,
     };
   }
 }

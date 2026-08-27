@@ -115,12 +115,12 @@
                             </div>
                             <div class="grid grid-cols-2 gap-2">
                                 <div>
-                                    <label class="block text-label-caps text-on-surface-variant mb-1 text-[10px]">LATITUDE</label>
-                                    <input class="w-full bg-[#1A1B3A] border border-white/10 rounded-lg px-3 py-2 text-white focus:ring-2 focus:ring-secondary focus:border-transparent outline-none text-xs" id="latitude" placeholder="e.g. 6.9271" required type="number" step="any" readonly />
+                                    <label class="block text-label-caps text-on-surface-variant mb-1 text-[10px]">LATITUDE (Optional)</label>
+                                    <input class="w-full bg-[#1A1B3A] border border-white/10 rounded-lg px-3 py-2 text-white focus:ring-2 focus:ring-secondary focus:border-transparent outline-none text-xs" id="latitude" placeholder="e.g. 6.9271" type="number" step="any" readonly />
                                 </div>
                                 <div>
-                                    <label class="block text-label-caps text-on-surface-variant mb-1 text-[10px]">LONGITUDE</label>
-                                    <input class="w-full bg-[#1A1B3A] border border-white/10 rounded-lg px-3 py-2 text-white focus:ring-2 focus:ring-secondary focus:border-transparent outline-none text-xs" id="longitude" placeholder="e.g. 79.8612" required type="number" step="any" readonly />
+                                    <label class="block text-label-caps text-on-surface-variant mb-1 text-[10px]">LONGITUDE (Optional)</label>
+                                    <input class="w-full bg-[#1A1B3A] border border-white/10 rounded-lg px-3 py-2 text-white focus:ring-2 focus:ring-secondary focus:border-transparent outline-none text-xs" id="longitude" placeholder="e.g. 79.8612" type="number" step="any" readonly />
                                 </div>
                             </div>
                         </div>
