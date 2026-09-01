@@ -52,4 +52,11 @@ Route::get('/analytics', function () {
     return view('analytics');
 });
 
-
+Route::get('/setup-db', function () {
+    try {
+        \Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
+        return "Database migrations completed successfully! <a href='/'>Go to Dashboard</a>";
+    } catch (\Exception $e) {
+        return "Migration failed: " . $e->getMessage();
+    }
+});
