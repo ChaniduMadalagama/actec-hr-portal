@@ -10,6 +10,20 @@ if (file_exists($maintenance = __DIR__.'/../storage/framework/maintenance.php'))
     require $maintenance;
 }
 
+// Ensure storage directories exist (Required for Wasmer Edge empty volumes)
+$directories = [
+    __DIR__.'/../storage/logs',
+    __DIR__.'/../storage/framework/views',
+    __DIR__.'/../storage/framework/cache',
+    __DIR__.'/../storage/framework/sessions',
+    __DIR__.'/../bootstrap/cache',
+];
+foreach ($directories as $dir) {
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0777, true);
+    }
+}
+
 // Register the Composer autoloader...
 require __DIR__.'/../vendor/autoload.php';
 
