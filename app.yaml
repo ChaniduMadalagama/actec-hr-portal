@@ -1,0 +1,11 @@
+kind: wasmer.io/App.v0
+name: actec-hr-portal
+package: .
+
+volumes:
+  - name: storage
+    mount: /app/storage
+  - name: bootstrap_cache
+    mount: /app/bootstrap/cache
+  - name: database
+    mount: /app/database

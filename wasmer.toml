@@ -1,0 +1,16 @@
+[dependencies]
+"php/php" = "^8.3"
+
+[fs]
+"/app" = "."
+
+[[command]]
+name = "run"
+module = "php/php:php"
+runner = "wcgi"
+
+[command.annotations.wasi]
+env = ["DOCUMENT_ROOT=/app/public", "SCRIPT_FILENAME=/app/public/index.php"]
+
+[command.annotations.wcgi]
+dialect = "rfc-3875"
