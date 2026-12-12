@@ -3,46 +3,67 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Job;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class JobSessionController extends Controller
 {
-    public function pause(Request $request, $id)
+    public function pause(Request $request, int $id)
     {
-        $job = \App\Models\Job::findOrFail($id);
-        
-        // Find the active session and end it
-        $activeSession = \App\Models\JobSession::where('job_id', $job->id)
-            ->whereNull('end_time')
-            ->first();
-            
-        if ($activeSession) {
-            $activeSession->update([
-                'end_time' => now(),
-                'end_lat' => $request->latitude,
-                'end_lng' => $request->longitude,
-            ]);
-        }
-        
-        $job->update(['status' => 'paused']); // Ensure 'paused' is an enum or string accepted by DB
-        
-        return response()->json(['message' => 'Job paused successfully', 'job' => $job]);
+        return $this->transition($request, $id, 'in-progress', 'paused');
     }
 
-    public function resume(Request $request, $id)
+    public function resume(Request $request, int $id)
     {
-        $job = \App\Models\Job::findOrFail($id);
-        
-        // Create a new session
-        \App\Models\JobSession::create([
-            'job_id' => $job->id,
-            'start_time' => now(),
-            'start_lat' => $request->latitude,
-            'start_lng' => $request->longitude,
+        return $this->transition($request, $id, 'paused', 'in-progress');
+    }
+
+    private function transition(Request $request, int $id, string $from, string $to)
+    {
+        $coordinates = $request->validate([
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
         ]);
-        
-        $job->update(['status' => 'in-progress']);
-        
-        return response()->json(['message' => 'Job resumed successfully', 'job' => $job]);
+        $userId = $request->user()->id;
+
+        return DB::transaction(function () use ($id, $userId, $coordinates, $from, $to) {
+            $job = Job::query()->lockForUpdate()->findOrFail($id);
+            abort_unless($job->assigned_to === $userId || $job->team?->members->contains($userId), 403);
+
+            if ($job->status === $to) {
+                return response()->json(['job' => $job]);
+            }
+
+            abort_unless($job->status === $from, 409, 'The job is not in a state that supports this action.');
+
+            $now = now();
+            if ($to === 'paused') {
+                $open = $job->sessions()->whereNull('end_time')->first();
+                if (! $open) {
+                    $legacyStart = $job->timeLogs()->whereNull('check_out_time')->min('check_in_time');
+                    abort_unless($legacyStart, 409, 'Check in before pausing the job.');
+                    $open = $job->sessions()->make(['start_time' => $legacyStart]);
+                }
+                $open->fill([
+                    'end_time' => $now,
+                    'end_lat' => $coordinates['latitude'] ?? null,
+                    'end_lng' => $coordinates['longitude'] ?? null,
+                ])->save();
+            } else {
+                $job->sessions()->firstOrCreate(['end_time' => null], [
+                    'start_time' => $now,
+                    'start_lat' => $coordinates['latitude'] ?? null,
+                    'start_lng' => $coordinates['longitude'] ?? null,
+                ]);
+            }
+
+            $job->update(['status' => $to]);
+
+            return response()->json([
+                'message' => $to === 'paused' ? 'Job paused successfully.' : 'Job resumed successfully.',
+                'job' => $job,
+            ]);
+        });
     }
 }

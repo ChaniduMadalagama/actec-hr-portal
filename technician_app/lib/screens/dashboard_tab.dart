@@ -1,3 +1,4 @@
+import '../core/job_location.dart';
 import 'package:flutter/material.dart';
 import 'package:forui/forui.dart';
 import '../services/api_service.dart';
@@ -132,7 +133,12 @@ class _DashboardTabState extends State<DashboardTab> {
   Future<void> _handleStartRoute(Job job) async {
     setState(() => _isActionProcessing = true);
     try {
-      final res = await ApiService.startRoute(job.id);
+      if (job.acceptedAt == null) {
+        await ApiService.acceptJob(job.id);
+        return;
+      }
+      final position = await captureJobLocation();
+      final res = await ApiService.startRoute(job.id, position);
       if (res['success']) {
         if (mounted) {
           await NavigationHelper.launchGoogleMaps(
@@ -261,15 +267,16 @@ class _DashboardTabState extends State<DashboardTab> {
     final members = (job.team?['members'] as List<dynamic>?) ?? [];
     if (members.isNotEmpty) {
       selectedMembers = await _selectTeamMembers(job, 'Team Check In');
-      if (selectedMembers == null) return;
+      if (!mounted || selectedMembers == null) return;
     }
 
     setState(() => _isActionProcessing = true);
     try {
+      final position = await captureJobLocation();
       final res = await ApiService.checkIn(
         job.id,
-        0.0,
-        0.0,
+        position.latitude,
+        position.longitude,
         memberIds: selectedMembers,
       );
       if (res['success']) {
@@ -299,15 +306,16 @@ class _DashboardTabState extends State<DashboardTab> {
     final members = (job.team?['members'] as List<dynamic>?) ?? [];
     if (members.isNotEmpty) {
       selectedMembers = await _selectTeamMembers(job, 'Team Check Out');
-      if (selectedMembers == null) return;
+      if (!mounted || selectedMembers == null) return;
     }
 
     setState(() => _isActionProcessing = true);
     try {
+      final position = await captureJobLocation();
       final res = await ApiService.checkOut(
         job.id,
-        0.0,
-        0.0,
+        position.latitude,
+        position.longitude,
         memberIds: selectedMembers,
       );
       if (res['success']) {
@@ -529,7 +537,7 @@ class _DashboardTabState extends State<DashboardTab> {
               SizedBox(
                 width: double.infinity,
                 child: DispatchButton(
-                  label: 'Start route',
+                  label: job.acceptedAt == null ? 'Accept job' : 'Start route',
                   onPressed: () => _handleStartRoute(job),
                 ),
               ),

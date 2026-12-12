@@ -44,6 +44,8 @@ Route::get('/workshops', function () {
     return view('workshops');
 });
 
+Route::view('/leaves', 'leaves');
+
 Route::get('/settings', function () {
     return view('settings');
 });

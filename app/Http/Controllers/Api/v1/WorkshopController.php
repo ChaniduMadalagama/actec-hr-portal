@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\v1;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use App\Models\Workshop;
 use App\Models\WorkshopAllocation;
 
@@ -59,7 +60,7 @@ class WorkshopController extends Controller
     {
         $validated = $request->validate([
             'workshop_id' => 'required|exists:workshops,id',
-            'user_id' => 'required|exists:users,id',
+            'user_id' => ['required', Rule::exists('users', 'id')->where('role', 'technician')],
             'start_date' => 'required|date',
             'end_date' => 'nullable|date|after_or_equal:start_date',
         ]);

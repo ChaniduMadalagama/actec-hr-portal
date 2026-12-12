@@ -7,6 +7,10 @@
 <button type="button" class="button primary" onclick="openModal()">+ Add workshop</button>
 @endsection
 
+@section('styles')
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+@endsection
+
 @section('content')
 @include('dispatch.heading', ['heading' => 'Workshops', 'description' => 'Manage workshop locations and their service coordinates.'])
 <div class="message" id="load-error" hidden><span role="status">Could not load workshops.</span> <button class="button" type="button" onclick="loadWorkshops()">Retry</button></div>
@@ -55,14 +59,12 @@
                 <label class="text-label-caps text-on-surface-variant block" for="wsAddress">Address</label>
                 <input name="wsAddress" class="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 text-on-surface focus:ring-2 focus:ring-secondary focus:border-transparent outline-none" id="wsAddress" required type="text" />
             </div>
-            <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <label class="text-label-caps text-on-surface-variant block mb-1 text-[10px]" for="wsLat">Latitude (optional)</label>
-                    <input name="wsLat" class="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-2.5 text-on-surface focus:ring-2 focus:ring-secondary focus:border-transparent outline-none text-sm" id="wsLat" type="number" step="any" placeholder="e.g. 6.9271" />
-                </div>
-                <div>
-                    <label class="text-label-caps text-on-surface-variant block mb-1 text-[10px]" for="wsLng">Longitude (optional)</label>
-                    <input name="wsLng" class="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-2.5 text-on-surface focus:ring-2 focus:ring-secondary focus:border-transparent outline-none text-sm" id="wsLng" type="number" step="any" placeholder="e.g. 79.8612" />
+            <div class="space-y-2">
+                <p class="text-label-caps text-on-surface-variant">Map location (optional)</p>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" class="button" id="pickWorkshopLocation">Pick on map</button>
+                    <button type="button" class="button" id="clearWorkshopLocation" hidden>Clear pin</button>
+                    <span class="secondary" id="workshopLocationStatus" role="status">No pin selected</span>
                 </div>
             </div>
             <div class="pt-6 border-t border-outline-variant flex justify-end gap-4">
@@ -72,10 +74,116 @@
         </form>
     </div>
 </dialog>
+
+<dialog id="allocationModal" class="admin-dialog" aria-labelledby="allocationTitle">
+    <div class="dialog-heading border-b border-outline-variant">
+        <h2 id="allocationTitle">Allocate technician</h2>
+        <p class="secondary" id="allocationWorkshop"></p>
+    </div>
+    <form id="allocationForm" class="dialog-body space-y-4">
+        <input id="allocationWorkshopId" type="hidden">
+        <label class="field">Technician
+            <select id="allocationTechnician" name="user_id" required>
+                <option value="">Choose a technician</option>
+            </select>
+        </label>
+        <label class="field">Start date
+            <input type="date" id="allocationStart" name="start_date" required>
+        </label>
+        <label class="field">End date
+            <input type="date" id="allocationEnd" name="end_date" aria-describedby="allocationDateHelp">
+        </label>
+        <p id="allocationDateHelp" class="secondary">Leave the end date blank for a one-day assignment.</p>
+        <p id="allocationError" class="message" role="alert" hidden></p>
+        <div class="actions justify-end">
+            <button type="button" class="button" id="cancelAllocation">Cancel</button>
+            <button type="submit" class="button primary" id="saveAllocation" disabled>Allocate technician</button>
+        </div>
+    </form>
+</dialog>
+<p class="secondary" role="status" id="allocationStatus"></p>
+
+<dialog id="workshopMapModal" class="admin-dialog" aria-labelledby="workshopMapTitle">
+    <div class="dialog-heading border-b border-outline-variant">
+        <h2 id="workshopMapTitle">Pick workshop location</h2>
+        <p class="secondary">Click the map or drag the pin to the workshop.</p>
+    </div>
+    <div id="workshopMap" aria-label="Workshop location map"></div>
+    <div class="dialog-footer flex flex-wrap justify-between gap-2">
+        <button type="button" class="button" id="useWorkshopMapCenter">Use map center</button>
+        <div class="actions">
+            <form method="dialog"><button class="button">Cancel</button></form>
+            <button type="button" class="button primary" id="confirmWorkshopLocation" disabled>Confirm location</button>
+        </div>
+    </div>
+</dialog>
 @endsection
 
 @section('scripts')
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
+    const mapDialog = document.getElementById('workshopMapModal');
+    const confirmLocation = document.getElementById('confirmWorkshopLocation');
+    const locationStatus = document.getElementById('workshopLocationStatus');
+    const clearLocation = document.getElementById('clearWorkshopLocation');
+    let workshopLocation = null;
+    let draftLocation = null;
+    let workshopMap;
+    let workshopMarker;
+
+    function setWorkshopLocation(location) {
+        workshopLocation = location;
+        clearLocation.hidden = !location;
+        locationStatus.textContent = location ? 'Pin selected' : 'No pin selected';
+    }
+
+    function placeWorkshopPin(latlng) {
+        draftLocation = latlng;
+        workshopMarker.setLatLng(latlng).addTo(workshopMap);
+        confirmLocation.disabled = false;
+    }
+
+    document.getElementById('pickWorkshopLocation').addEventListener('click', () => {
+        if (!window.L) {
+            locationStatus.textContent = 'Map unavailable. Try again after reloading.';
+            return;
+        }
+
+        const center = workshopLocation ?? [6.9271, 79.8612];
+        Dispatch.openDialog('workshopMapModal');
+        if (!workshopMap) {
+            workshopMap = L.map('workshopMap').setView(center, 14);
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+            }).addTo(workshopMap);
+            workshopMarker = L.marker(center, { draggable: true, alt: 'Workshop pin' });
+            workshopMarker.on('dragend', () => placeWorkshopPin(workshopMarker.getLatLng()));
+            workshopMap.on('click', event => placeWorkshopPin(event.latlng));
+        }
+        workshopMap.invalidateSize();
+        workshopMap.setView(center, 14);
+        draftLocation = null;
+        confirmLocation.disabled = true;
+        workshopMarker.remove();
+        if (workshopLocation) placeWorkshopPin(L.latLng(workshopLocation));
+    });
+
+    document.getElementById('useWorkshopMapCenter').addEventListener('click', () => {
+        placeWorkshopPin(workshopMap.getCenter());
+    });
+
+    confirmLocation.addEventListener('click', () => {
+        if (!draftLocation) return;
+        setWorkshopLocation([draftLocation.lat, draftLocation.lng]);
+        mapDialog.close();
+    });
+
+    clearLocation.addEventListener('click', () => {
+        setWorkshopLocation(null);
+        document.getElementById('pickWorkshopLocation').focus();
+    });
+
     async function loadWorkshops() {
         const error = document.getElementById('load-error');
         error.hidden = true;
@@ -97,8 +205,9 @@
                 <tr class="hover:bg-white/[0.02] transition-colors group">
                     <td class="px-6 py-5 text-on-surface font-bold">${escapeHtml(ws.name)}</td>
                     <td class="px-6 py-5 text-on-surface-variant">${escapeHtml(ws.address)}</td>
-                    <td class="px-6 py-5 text-secondary text-sm">${ws.latitude}, ${ws.longitude}</td>
+                    <td class="px-6 py-5 text-secondary text-sm">${ws.latitude != null && ws.longitude != null ? `${escapeHtml(ws.latitude)}, ${escapeHtml(ws.longitude)}` : 'No pin'}</td>
                     <td class="px-6 py-5 text-right">
+                        <button type="button" class="button" onclick="openAllocation(${ws.id}, ${escapeHtml(JSON.stringify(ws.name))})">Allocate</button>
                         <button onclick="editWorkshop(${ws.id}, ${escapeHtml(JSON.stringify(ws.name))}, ${escapeHtml(JSON.stringify(ws.address))}, ${ws.latitude}, ${ws.longitude})" class="px-3 py-1.5 border border-outline-variant hover:border-secondary hover:text-secondary rounded-lg font-semibold text-xs transition-colors text-on-surface">
                             Edit
                         </button>
@@ -119,8 +228,7 @@
         document.getElementById('workshopId').value = '';
         document.getElementById('wsName').value = '';
         document.getElementById('wsAddress').value = '';
-        document.getElementById('wsLat').value = '';
-        document.getElementById('wsLng').value = '';
+        setWorkshopLocation(null);
         document.getElementById('modalTitle').innerText = 'Add Workshop';
         Dispatch.openDialog('workshopModal');
     }
@@ -129,8 +237,7 @@
         document.getElementById('workshopId').value = id;
         document.getElementById('wsName').value = name;
         document.getElementById('wsAddress').value = address;
-        document.getElementById('wsLat').value = lat;
-        document.getElementById('wsLng').value = lng;
+        setWorkshopLocation(lat != null && lng != null ? [Number(lat), Number(lng)] : null);
         document.getElementById('modalTitle').innerText = 'Edit Workshop';
         Dispatch.openDialog('workshopModal');
     }
@@ -146,19 +253,20 @@
         const payload = {
             name: document.getElementById('wsName').value,
             address: document.getElementById('wsAddress').value,
-            latitude: parseFloat(document.getElementById('wsLat').value),
-            longitude: parseFloat(document.getElementById('wsLng').value),
+            latitude: workshopLocation?.[0] ?? null,
+            longitude: workshopLocation?.[1] ?? null,
         };
 
         const method = id ? 'PUT' : 'POST';
         const url = id ? `/api/v1/admin/workshops/${id}` : '/api/v1/admin/workshops';
 
         try {
-            await fetch(url, {
+            const response = await fetch(url, {
                 method,
                 headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             });
+            if (!response.ok) throw new Error("Workshop save failed");
             closeModal();
             loadWorkshops();
         } catch (err) {
@@ -180,6 +288,83 @@
             alert('Failed to delete');
         }
     }
+
+    const allocationForm = document.getElementById('allocationForm');
+    const allocationDialog = document.getElementById('allocationModal');
+    const allocationError = document.getElementById('allocationError');
+    const allocationSave = document.getElementById('saveAllocation');
+    const technicianSelect = document.getElementById('allocationTechnician');
+    const allocationStart = document.getElementById('allocationStart');
+    const allocationEnd = document.getElementById('allocationEnd');
+    let allocationLoading = null;
+
+    async function openAllocation(id, name) {
+        allocationForm.reset();
+        allocationEnd.min = '';
+        allocationError.hidden = true;
+        allocationSave.disabled = true;
+        document.getElementById('allocationStatus').textContent = '';
+        document.getElementById('allocationWorkshopId').value = id;
+        document.getElementById('allocationWorkshop').textContent = name;
+        technicianSelect.replaceChildren(new Option('Loading technicians…', ''));
+        Dispatch.openDialog('allocationModal');
+
+        allocationLoading?.abort();
+        allocationLoading = new AbortController();
+        const {signal} = allocationLoading;
+        try {
+            const technicians = await Dispatch.request('/api/v1/admin/users/technicians', 'GET', signal);
+            if (signal.aborted) return;
+            technicianSelect.replaceChildren(
+                new Option(technicians.length ? 'Choose a technician' : 'No technicians available', ''),
+                ...technicians.map(technician => new Option(technician.name, technician.id)),
+            );
+            allocationSave.disabled = technicians.length === 0;
+        } catch {
+            if (signal.aborted) return;
+            technicianSelect.replaceChildren(new Option('Technicians unavailable', ''));
+            allocationError.hidden = false;
+            allocationError.textContent = 'Could not load technicians. Close and reopen to retry.';
+        }
+    }
+
+    document.getElementById('cancelAllocation').addEventListener('click', () => allocationDialog.close());
+    allocationDialog.addEventListener('close', () => allocationLoading?.abort());
+    allocationStart.addEventListener('change', () => {
+        allocationEnd.min = allocationStart.value;
+    });
+
+    allocationForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (allocationSave.disabled) return;
+        allocationSave.disabled = true;
+        allocationError.hidden = true;
+        try {
+            const response = await fetch('/api/v1/admin/workshops/allocate', {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${localStorage.getItem('api_token')}`,
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    workshop_id: Number(document.getElementById('allocationWorkshopId').value),
+                    user_id: Number(technicianSelect.value),
+                    start_date: allocationStart.value,
+                    end_date: allocationEnd.value || allocationStart.value,
+                }),
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.message || 'Could not allocate the technician.');
+            allocationDialog.close();
+            document.getElementById('allocationStatus').textContent = 'Technician allocated successfully.';
+        } catch (error) {
+            allocationError.textContent = error.message;
+            allocationError.hidden = false;
+        } finally {
+            allocationSave.disabled = false;
+        }
+    });
 
     function escapeHtml(str) {
         if (!str) return '';

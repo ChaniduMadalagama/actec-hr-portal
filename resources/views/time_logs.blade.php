@@ -83,6 +83,23 @@
         </ul>
     </div>
 </div>
+<dialog id="overtimeDialog" class="admin-dialog" aria-labelledby="overtimeTitle">
+    <div class="dialog-heading border-b border-outline-variant">
+        <h2 id="overtimeTitle">Adjust overtime</h2>
+        <p class="secondary" id="overtimeContext"></p>
+    </div>
+    <form id="overtimeForm" class="dialog-body space-y-4">
+        <label class="field">Overtime hours
+            <input id="overtimeHours" name="ot_hours" type="number" min="0" step="0.01" required>
+        </label>
+        <p id="overtimeError" class="message" role="alert" hidden></p>
+        <div class="actions justify-end">
+            <button class="button" type="button" id="cancelOvertime">Cancel</button>
+            <button class="button primary" type="submit" id="saveOvertime">Save hours</button>
+        </div>
+    </form>
+</dialog>
+<p class="secondary" role="status" id="overtimeStatus"></p>
 @endsection
 
 @section('scripts')
@@ -205,7 +222,11 @@
                     <td class="p-4 text-body-sm">${checkIn}</td>
                     <td class="p-4 text-body-sm">${checkOut}</td>
                     <td class="p-4 font-bold text-right text-on-surface">${regHoursDisplay}</td>
-                    <td class="p-4 text-right text-on-surface">${otHoursDisplay}</td>
+                    <td class="p-4 text-right text-on-surface">
+                        ${otHoursDisplay}
+                        ${log.isManualOverride ? '<span class="secondary">Adjusted</span>' : ''}
+                        ${log.checkOutTime ? `<button type="button" class="button" data-overtime-id="${escapeHtml(String(log.id))}">Adjust</button>` : ''}
+                    </td>
                     <td class="p-4">${securityStatus}</td>
                 </tr>
             `;
@@ -239,6 +260,54 @@
         const compliance = logs.length > 0 ? Math.round(((logs.length - tamperCount) / logs.length) * 100) : 100;
         updateStats(totalHours, totalOtHours, tamperCount, compliance);
     }
+
+    const overtimeDialog = document.getElementById('overtimeDialog');
+    const overtimeHours = document.getElementById('overtimeHours');
+    const overtimeError = document.getElementById('overtimeError');
+    const overtimeSave = document.getElementById('saveOvertime');
+    let editingOvertimeLog = null;
+
+    document.getElementById('logsTableBody').addEventListener('click', event => {
+        const button = event.target.closest('[data-overtime-id]');
+        if (!button) return;
+        editingOvertimeLog = allLogs.find(log => String(log.id) === button.dataset.overtimeId);
+        if (!editingOvertimeLog) return;
+        overtimeHours.value = editingOvertimeLog.otHours ?? 0;
+        overtimeError.hidden = true;
+        document.getElementById('overtimeContext').textContent =
+            (editingOvertimeLog.technician?.name ?? 'Technician') + ' · Job #' + editingOvertimeLog.jobId;
+        Dispatch.openDialog('overtimeDialog');
+    });
+
+    document.getElementById('cancelOvertime').addEventListener('click', () => overtimeDialog.close());
+    document.getElementById('overtimeForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!editingOvertimeLog || overtimeSave.disabled) return;
+        overtimeSave.disabled = true;
+        overtimeError.hidden = true;
+        try {
+            const response = await fetch(`/api/v1/admin/logs/time-tracking/${editingOvertimeLog.id}/override`, {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${localStorage.getItem('api_token')}`,
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ot_hours: Number(overtimeHours.value)}),
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.message || 'Could not save overtime.');
+            Object.assign(editingOvertimeLog, result.timeLog);
+            overtimeDialog.close();
+            applyFilters();
+            document.getElementById('overtimeStatus').textContent = 'Overtime updated.';
+        } catch (error) {
+            overtimeError.textContent = error.message;
+            overtimeError.hidden = false;
+        } finally {
+            overtimeSave.disabled = false;
+        }
+    });
 
     function updateStats(totalHours, totalOtHours, tamperCount, compliance) {
         document.getElementById('totalHoursText').innerText = totalHours.toFixed(1);

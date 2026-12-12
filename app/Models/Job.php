@@ -24,12 +24,15 @@ class Job extends Model
         'job_type',
         'category',
         'team_id',
+        'accepted_at',
+        'accepted_by',
     ];
 
     protected $casts = [
         'latitude' => 'float',
         'longitude' => 'float',
         'scheduled_at' => 'datetime',
+        'accepted_at' => 'datetime',
     ];
 
     /**
@@ -46,6 +49,11 @@ class Job extends Model
     public function timeLogs(): HasMany
     {
         return $this->hasMany(TimeLog::class);
+    }
+
+    public function sessions(): HasMany
+    {
+        return $this->hasMany(JobSession::class);
     }
 
     /**

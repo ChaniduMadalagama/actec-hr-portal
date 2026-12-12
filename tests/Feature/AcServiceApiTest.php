@@ -196,13 +196,28 @@ class AcServiceApiTest extends TestCase
             ->getJson('/api/v1/tech/jobs/assigned');
         $response->assertStatus(200)->assertJsonCount(1);
 
-        // 2. Start Route
-        $response = $this->actingAs($tech)
-            ->postJson("/api/v1/tech/jobs/{$job->id}/start-route");
-        $response->assertStatus(200)
-            ->assertJsonPath('status', 'in-route');
+        $this->postJson("/api/v1/tech/jobs/{$job->id}/accept")->assertOk()
+            ->assertJsonPath('status', 'pending');
+        $this->assertDatabaseHas('jobs', ['id' => $job->id, 'accepted_by' => $tech->id]);
 
-        $this->assertEquals('on_duty', $tech->fresh()->current_status);
+        // 2. Start the route and record the technician's starting location.
+        $response = $this->actingAs($tech)
+            ->postJson("/api/v1/tech/jobs/{$job->id}/start-route", [
+                'latitude' => 40.7128,
+                'longitude' => -74.0060,
+            ]);
+        $response->assertStatus(200)->assertJsonPath('status', 'in-route');
+
+        $tech->refresh();
+        $this->assertEquals('on_duty', $tech->current_status);
+        $this->assertEquals(40.7128, (float) $tech->last_lat);
+        $this->assertEquals(-74.0060, (float) $tech->last_lng);
+        $this->assertNotNull($tech->last_location_updated_at);
+        $this->postJson('/api/v1/tech/location', [])->assertOk()
+            ->assertJsonPath('currentStatus', 'on_duty');
+        $this->assertNotNull($tech->fresh()->last_seen_at);
+        $this->actingAs($this->adminUser)->getJson('/api/v1/admin/jobs?status=active')
+            ->assertOk()->assertJsonPath('0.id', $job->id);
 
         // 3. Check-in from far away (Failed location check)
         // Coordinates 41.7128, -74.0060 is > 100km away
@@ -282,6 +297,128 @@ class AcServiceApiTest extends TestCase
         $this->assertEquals('off_duty', $tech->fresh()->current_status);
 
         Carbon::setTestNow(); // reset time
+    }
+
+    public function test_checkout_excludes_time_paused_overnight(): void
+    {
+        $technician = User::factory()->create(['role' => 'technician', 'username' => 'overnight-tech']);
+        $job = Job::create([
+            'client_name' => 'Overnight client',
+            'client_phone' => '0115551200',
+            'service_address' => 'Workshop',
+            'latitude' => 6.9271,
+            'longitude' => 79.8612,
+            'issue_description' => 'Repair',
+            'status' => 'pending',
+            'assigned_to' => $technician->id,
+            'scheduled_at' => now(),
+        ]);
+
+        $url = "/api/v1/tech/jobs/{$job->id}";
+        $coordinates = ['latitude' => 6.9271, 'longitude' => 79.8612];
+        $this->travelTo(Carbon::parse('2026-12-14 16:00:00'));
+        $this->actingAs($technician)->postJson("$url/check-in", $coordinates + [
+            'hardware_timestamp' => now()->toIso8601String(),
+        ])->assertOk();
+
+        $this->travel(2)->hours();
+        $this->postJson("$url/pause", $coordinates)->assertOk();
+
+        $this->travel(15)->hours();
+        $this->postJson("$url/resume", $coordinates)->assertOk();
+        $this->postJson("$url/resume", $coordinates)->assertOk();
+        $this->assertDatabaseCount('job_sessions', 2);
+
+        $this->travel(3)->hours();
+        $this->postJson("$url/check-out", $coordinates + [
+            'hardware_timestamp' => now()->toIso8601String(),
+        ])->assertOk();
+
+        $this->assertDatabaseHas('time_logs', [
+            'job_id' => $job->id,
+            'total_hours' => 5,
+            'ot_hours' => 0,
+        ]);
+        $log = \App\Models\TimeLog::where('job_id', $job->id)->firstOrFail();
+        $this->actingAs($this->adminUser)
+            ->postJson("/api/v1/admin/logs/time-tracking/{$log->id}/override", ['ot_hours' => 1.25])
+            ->assertOk()->assertJsonPath('timeLog.otHours', 1.25)
+            ->assertJsonPath('timeLog.isManualOverride', true);
+        $this->postJson("/api/v1/admin/logs/time-tracking/{$log->id}/override", ['ot_hours' => 0])
+            ->assertOk()->assertJsonPath('timeLog.otHours', 0);
+        $this->travelBack();
+    }
+
+    public function test_team_leader_can_check_members_in_and_out_of_team_job(): void
+    {
+        $leader = User::factory()->create(['role' => 'technician', 'username' => 'team-lead']);
+        $member = User::factory()->create(['role' => 'technician', 'username' => 'team-member']);
+        $outsider = User::factory()->create(['role' => 'technician', 'username' => 'team-outsider']);
+        $team = \App\Models\Team::create(['name' => 'Service crew']);
+        $team->members()->attach([
+            $leader->id => ['is_leader' => true],
+            $member->id => ['is_leader' => false],
+        ]);
+        $job = Job::create([
+            'client_name' => 'Team client',
+            'client_phone' => '0115551200',
+            'service_address' => 'Workshop',
+            'latitude' => 6.9271,
+            'longitude' => 79.8612,
+            'issue_description' => 'Repair',
+            'status' => 'pending',
+            'team_id' => $team->id,
+            'scheduled_at' => now(),
+        ]);
+
+        $url = "/api/v1/tech/jobs/{$job->id}";
+        $this->actingAs($member)->getJson($url)->assertOk();
+        $this->actingAs($outsider)->getJson($url)->assertForbidden();
+        $payload = [
+            'hardware_timestamp' => now()->toIso8601String(),
+            'member_ids' => [$member->id],
+            'latitude' => 6.9271,
+            'longitude' => 79.8612,
+        ];
+        $this->actingAs($leader)->postJson("$url/check-in", $payload)->assertOk();
+        $this->assertDatabaseHas('time_logs', [
+            'job_id' => $job->id,
+            'technician_id' => $member->id,
+            'check_out_time' => null,
+        ]);
+
+        $this->postJson("$url/check-out", $payload)->assertOk();
+        $this->assertDatabaseMissing('time_logs', [
+            'job_id' => $job->id,
+            'check_out_time' => null,
+        ]);
+        $this->assertEquals('completed', $job->fresh()->status);
+
+        $this->actingAs($member)->getJson('/api/v1/tech/jobs/assigned')->assertJsonCount(0);
+        $this->getJson('/api/v1/tech/jobs/assigned?include_completed=1')->assertJsonPath('0.id', $job->id);
+
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $file = \Illuminate\Http\UploadedFile::fake()->createWithContent(
+            'completion.png',
+            base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aKz8AAAAASUVORK5CYII='),
+        );
+        $this->actingAs($outsider)->post("$url/photos", ['photo' => $file])->assertForbidden();
+        $upload = $this->actingAs($member)->post("$url/photos", ['photo' => $file])
+            ->assertCreated()->assertJsonPath('photo.uploaded_by', $member->id);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($upload->json('photo.photo_path'));
+
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $this->post("$url/photos", ['photos' => [$file, $file]])->assertCreated()->assertJsonCount(2, 'photos');
+        $this->assertDatabaseCount('job_photos', 3);
+        $adminPhotos = "/api/v1/admin/jobs/{$job->id}/photos";
+        $this->getJson($adminPhotos)->assertForbidden();
+        $listed = $this->actingAs($this->adminUser)->getJson($adminPhotos)
+            ->assertOk()->assertJsonCount(3, 'photos');
+        foreach ($listed->json('photos') as $photo) {
+            $this->get("$adminPhotos/{$photo['id']}")->assertOk()->assertHeader('Content-Type', 'image/png');
+        }
+
+
     }
 
     /**

@@ -23,7 +23,9 @@ class EloquentJobRepository implements JobRepositoryInterface
     {
         $query = Job::query();
 
-        if (isset($filters['status']) && $filters['status'] !== '') {
+        if (($filters['status'] ?? null) === 'active') {
+            $query->whereIn('status', ['in-route', 'in-progress', 'paused']);
+        } elseif (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
 
@@ -39,15 +41,20 @@ class EloquentJobRepository implements JobRepositoryInterface
         return $query->with(['technician'])->orderBy('scheduled_at', 'asc')->get();
     }
 
-    public function getAssignedJobs(int $technicianId): Collection
+    public function getAssignedJobs(int $technicianId, bool $includeCompleted = false): Collection
     {
+        $statuses = ['pending', 'in-route', 'in-progress', 'paused'];
+        if ($includeCompleted) {
+            $statuses[] = 'completed';
+        }
+
         return Job::where(function($query) use ($technicianId) {
                 $query->where('assigned_to', $technicianId)
                       ->orWhereHas('team.members', function($q) use ($technicianId) {
                           $q->where('users.id', $technicianId);
                       });
             })
-            ->whereIn('status', ['pending', 'in-route', 'in-progress', 'paused'])
+            ->whereIn('status', $statuses)
             ->with(['technician', 'team.members'])
             ->orderBy('scheduled_at', 'asc')
             ->get();

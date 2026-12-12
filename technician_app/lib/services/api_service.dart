@@ -1,5 +1,6 @@
 // ignore_for_file: avoid_print
 import 'dart:convert';
+import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/user.dart';
@@ -148,7 +149,9 @@ class ApiService {
     }
   }
 
-  static Future<List<Job>> getAssignedJobs() async {
+  static Future<List<Job>> getAssignedJobs({
+    bool includeCompleted = false,
+  }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('api_token');
@@ -159,7 +162,9 @@ class ApiService {
 
       final response = await _sendRequest(
         'GET',
-        '/tech/jobs/assigned',
+        includeCompleted
+            ? '/tech/jobs/assigned?include_completed=1'
+            : '/tech/jobs/assigned',
         headers: {'Authorization': 'Bearer $token'},
       );
 
@@ -183,7 +188,26 @@ class ApiService {
     }
   }
 
-  static Future<Map<String, dynamic>> startRoute(int jobId) async {
+  static Future<void> acceptJob(int jobId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('api_token');
+    if (token == null) throw StateError('Sign in before accepting a job.');
+
+    final response = await _sendRequest(
+      'POST',
+      '/tech/jobs/$jobId/accept',
+      headers: {'Authorization': 'Bearer $token'},
+    );
+    if (response.statusCode != 200) {
+      final result = jsonDecode(response.body) as Map<String, dynamic>;
+      throw StateError(result['message'] ?? 'Could not accept the job.');
+    }
+  }
+
+  static Future<Map<String, dynamic>> startRoute(
+    int jobId,
+    Position position,
+  ) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('api_token');
@@ -193,6 +217,10 @@ class ApiService {
         'POST',
         '/tech/jobs/$jobId/start-route',
         headers: {'Authorization': 'Bearer $token'},
+        body: jsonEncode({
+          'latitude': position.latitude,
+          'longitude': position.longitude,
+        }),
       );
 
       final data = jsonDecode(response.body);
@@ -245,7 +273,7 @@ class ApiService {
       if (token == null) return {'success': false, 'message': 'Not logged in'};
 
       final bodyMap = <String, dynamic>{
-        'hardware_timestamp': DateTime.now().toIso8601String(),
+        'hardware_timestamp': DateTime.now().toUtc().toIso8601String(),
         'latitude': lat,
         'longitude': lng,
       };
@@ -286,7 +314,7 @@ class ApiService {
       if (token == null) return {'success': false, 'message': 'Not logged in'};
 
       final bodyMap = <String, dynamic>{
-        'hardware_timestamp': DateTime.now().toIso8601String(),
+        'hardware_timestamp': DateTime.now().toUtc().toIso8601String(),
         'latitude': lat,
         'longitude': lng,
       };
@@ -377,9 +405,9 @@ class ApiService {
     }
   }
 
-  static Future<Map<String, dynamic>> uploadJobPhoto(
+  static Future<Map<String, dynamic>> uploadJobPhotos(
     int jobId,
-    String imagePath,
+    List<String> imagePaths,
   ) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -393,21 +421,24 @@ class ApiService {
       request.headers['Authorization'] = 'Bearer $token';
       request.headers['Accept'] = 'application/json';
 
-      request.files.add(await http.MultipartFile.fromPath('photo', imagePath));
+      for (final path in imagePaths) {
+        request.files.add(await http.MultipartFile.fromPath('photos[]', path));
+      }
 
-      print('📡 --- HTTP MULTIPART REQUEST ---');
-      print('URL: $uri');
-
-      var streamedResponse = await request.send();
-      var response = await http.Response.fromStream(streamedResponse);
-
-      print('📥 --- HTTP RESPONSE ---');
-      print('STATUS : ${response.statusCode}');
-      print('BODY   : ${response.body}');
+      final streamedResponse = await request.send().timeout(
+        const Duration(seconds: 60),
+      );
+      final response = await http.Response.fromStream(streamedResponse);
+      if (response.statusCode == 413) {
+        return {
+          'success': false,
+          'message': 'The selected photos are too large.',
+        };
+      }
 
       final data = jsonDecode(response.body);
       if (response.statusCode == 201) {
-        return {'success': true, 'photo': data['photo']};
+        return {'success': true};
       } else {
         return {
           'success': false,
@@ -579,46 +610,60 @@ class ApiService {
   }
 
   static Future<List<dynamic>> getAdminLeaves() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('api_token');
-      if (token == null) return [];
-
-      final response = await _sendRequest(
-        'GET',
-        '/admin/leaves',
-        headers: {'Authorization': 'Bearer $token'},
-      );
-
-      if (response.statusCode == 200) {
-        final decoded = jsonDecode(response.body);
-        if (decoded is Map && decoded['data'] != null) {
-          return decoded['data'] as List<dynamic>;
-        } else if (decoded is List) {
-          return decoded;
-        }
-      }
-    } catch (e) {
-      print('Error fetching admin leaves: $e');
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('api_token');
+    if (token == null) {
+      throw StateError('Sign in again to review leave requests.');
     }
-    return [];
+
+    final response = await _sendRequest(
+      'GET',
+      '/admin/leaves',
+      headers: {'Authorization': 'Bearer $token'},
+    );
+    if (response.statusCode != 200) {
+      throw StateError('Could not load leave requests.');
+    }
+    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+    return decoded['leaves'] as List<dynamic>;
   }
 
-  static Future<void> updateLocation(double lat, double lng) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('api_token');
-      if (token == null) return;
-
-      await _sendRequest(
-        'POST',
-        '/tech/location',
-        headers: {'Authorization': 'Bearer $token'},
-        body: jsonEncode({'latitude': lat, 'longitude': lng}),
-      );
-    } catch (e) {
-      print('Location update failed: $e');
+  static Future<void> reviewLeave(int id, String status) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('api_token');
+    if (token == null) {
+      throw StateError('Sign in again to review leave requests.');
     }
+
+    final response = await _sendRequest(
+      'POST',
+      '/admin/leaves/$id/status',
+      headers: {'Authorization': 'Bearer $token'},
+      body: jsonEncode({'status': status}),
+    );
+    if (response.statusCode != 200) {
+      throw StateError('Could not update the leave request.');
+    }
+  }
+
+  static Future<bool> updateLocation({
+    double? latitude,
+    double? longitude,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('api_token');
+    if (token == null) return false;
+
+    final response = await _sendRequest(
+      'POST',
+      '/tech/location',
+      headers: {'Authorization': 'Bearer $token'},
+      body: jsonEncode({'latitude': latitude, 'longitude': longitude}),
+    );
+    if (response.statusCode != 200) return false;
+
+    final result = jsonDecode(response.body) as Map<String, dynamic>;
+    return result['currentStatus'] == 'on_duty';
   }
 
   static Future<void> logout() async {

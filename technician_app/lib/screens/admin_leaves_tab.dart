@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../services/api_service.dart';
-import '../core/theme.dart';
+
 import '../core/dispatch_widgets.dart';
+import '../core/theme.dart';
+import '../services/api_service.dart';
 
 class AdminLeavesTab extends StatefulWidget {
   const AdminLeavesTab({super.key});
@@ -12,233 +13,135 @@ class AdminLeavesTab extends StatefulWidget {
 }
 
 class _AdminLeavesTabState extends State<AdminLeavesTab> {
-  bool _isLoading = true;
-  List<dynamic> _leaves = [];
+  var _leaves = <dynamic>[];
+  final _reviewing = <int>{};
+  bool _loading = true;
+  bool _loadFailed = false;
 
   @override
   void initState() {
     super.initState();
-    _fetchLeaves();
+    _load();
   }
 
-  Future<void> _fetchLeaves() async {
-    setState(() => _isLoading = true);
+  Future<void> _load() async {
     try {
       final leaves = await ApiService.getAdminLeaves();
-      if (mounted) {
-        setState(() {
-          _leaves = leaves;
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) setState(() => _isLoading = false);
+      if (!mounted) return;
+      setState(() {
+        _leaves = leaves;
+        _loadFailed = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadFailed = true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
   }
 
-  Color _getStatusColor(String status) {
-    switch (status.toLowerCase()) {
-      case 'approved':
-        return Colors.green;
-      case 'rejected':
-        return Colors.red;
-      case 'pending':
-      default:
-        return Colors.orange;
+  Future<void> _review(int id, String status) async {
+    if (_reviewing.contains(id)) return;
+    setState(() => _reviewing.add(id));
+    try {
+      await ApiService.reviewLeave(id, status);
+      if (!mounted) return;
+      setState(() {
+        _leaves = [
+          for (final leave in _leaves)
+            if (leave['id'] == id)
+              {...leave as Map, 'status': status}
+            else
+              leave,
+        ];
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not update the request. Try again.'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _reviewing.remove(id));
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppTheme.secondaryAccent),
-      );
-    }
+    if (_loading) return const Center(child: CircularProgressIndicator());
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppTheme.gutter),
-          child: DispatchHeading('Leave requests'),
-        ),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: _fetchLeaves,
-            backgroundColor: AppTheme.surface,
-            color: AppTheme.secondaryAccent,
-            child: _leaves.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(
-                          Icons.event_available,
-                          color: AppTheme.textOutline,
-                          size: 48,
-                        ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'No leave applications found',
-                          style: TextStyle(color: Colors.white70),
-                        ),
-                      ],
+    final theme = Theme.of(context);
+    final dateFormat = DateFormat.yMMMd();
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: AppTheme.gutter),
+        children: [
+          const DispatchHeading('Leave requests'),
+          if (_loadFailed)
+            Row(
+              children: [
+                const Expanded(child: Text('Could not load leave requests.')),
+                TextButton(onPressed: _load, child: const Text('Retry')),
+              ],
+            )
+          else if (_leaves.isEmpty)
+            const Text('No leave requests yet.'),
+          for (final leave in _leaves)
+            DispatchRecord(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      leave['user']?['name'] ?? 'Unknown technician',
+                      style: theme.textTheme.titleMedium,
                     ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: _leaves.length,
-                    itemBuilder: (context, index) {
-                      final leave = _leaves[index];
-                      final techName = leave['technician'] != null
-                          ? leave['technician']['name']
-                          : 'Unknown';
-                      final leaveType = leave['leaveType'] ?? 'Unknown';
-                      final status = leave['status'] ?? 'pending';
-                      final statusColor = _getStatusColor(status);
-
-                      String dateRange = '';
-                      if (leave['startDate'] != null &&
-                          leave['endDate'] != null) {
-                        final start = DateTime.parse(leave['startDate']);
-                        final end = DateTime.parse(leave['endDate']);
-                        if (start.year == end.year &&
-                            start.month == end.month &&
-                            start.day == end.day) {
-                          dateRange = DateFormat('MMM d, yyyy').format(start);
-                        } else {
-                          dateRange =
-                              '${DateFormat('MMM d').format(start)} - ${DateFormat('MMM d, yyyy').format(end)}';
-                        }
-                      }
-
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: DispatchRecord(
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        techName,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: statusColor.withValues(
-                                          alpha: 0.2,
-                                        ),
-                                        borderRadius: BorderRadius.circular(4),
-                                        border: Border.all(
-                                          color: statusColor.withValues(
-                                            alpha: 0.5,
-                                          ),
-                                        ),
-                                      ),
-                                      child: Text(
-                                        status.toUpperCase(),
-                                        style: TextStyle(
-                                          color: statusColor,
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.beach_access,
-                                      color: Colors.blueAccent,
-                                      size: 14,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      leaveType,
-                                      style: const TextStyle(
-                                        color: Colors.blueAccent,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 12),
-                                const Divider(color: AppTheme.divider),
-                                const SizedBox(height: 8),
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.date_range,
-                                      color: AppTheme.textOutline,
-                                      size: 14,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      dateRange,
-                                      style: const TextStyle(
-                                        color: Colors.white70,
-                                        fontSize: 13,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                if (leave['reason'] != null &&
-                                    leave['reason'].toString().isNotEmpty) ...[
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      const Icon(
-                                        Icons.notes,
-                                        color: AppTheme.textOutline,
-                                        size: 14,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Expanded(
-                                        child: Text(
-                                          leave['reason'],
-                                          style: const TextStyle(
-                                            color: AppTheme.textOutline,
-                                            fontSize: 12,
-                                            fontStyle: FontStyle.italic,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ],
-                            ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${leave['leave_type']} leave · '
+                      '${dateFormat.format(DateTime.parse(leave['start_date']))}'
+                      ' – ${dateFormat.format(DateTime.parse(leave['end_date']))}',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    DispatchStatus(switch (leave['status']) {
+                      'approved' => 'Approved',
+                      'rejected' => 'Rejected',
+                      _ => 'Pending',
+                    }),
+                    if (leave['reason'] case final String reason
+                        when reason.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(reason),
+                    ],
+                    if (leave['status'] == 'pending') ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          DispatchButton(
+                            label: 'Approve',
+                            busy: _reviewing.contains(leave['id']),
+                            onPressed: () => _review(leave['id'], 'approved'),
                           ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ),
-      ],
+                          OutlinedButton(
+                            onPressed: _reviewing.contains(leave['id'])
+                                ? null
+                                : () => _review(leave['id'], 'rejected'),
+                            child: const Text('Reject'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

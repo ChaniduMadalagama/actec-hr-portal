@@ -20,6 +20,9 @@ class TimeLog extends Model
         'check_out_lat',
         'check_out_lng',
         'total_hours',
+        'regular_hours',
+        'ot_hours',
+        'is_manual_override',
         'device_tamper_flag',
     ];
 
@@ -31,6 +34,9 @@ class TimeLog extends Model
         'check_out_lat' => 'float',
         'check_out_lng' => 'float',
         'total_hours' => 'float',
+        'regular_hours' => 'float',
+        'ot_hours' => 'float',
+        'is_manual_override' => 'boolean',
         'device_tamper_flag' => 'boolean',
     ];
 

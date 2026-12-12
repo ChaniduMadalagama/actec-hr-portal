@@ -3,13 +3,14 @@
 namespace App\Http\Controllers\Api\v1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Job;
 use Illuminate\Http\Request;
 use App\Repositories\Contracts\JobRepositoryInterface;
 use App\Repositories\Contracts\TimeLogRepositoryInterface;
 use App\Http\Resources\JobResource;
 use App\Http\Resources\TimeLogResource;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
 
 class TechnicianController extends Controller
 {
@@ -30,7 +31,7 @@ class TechnicianController extends Controller
     public function assignedJobs(Request $request)
     {
         $technicianId = $request->user()->id;
-        $jobs = $this->jobRepository->getAssignedJobs($technicianId);
+        $jobs = $this->jobRepository->getAssignedJobs($technicianId, $request->boolean('include_completed'));
         return JobResource::collection($jobs);
     }
 
@@ -47,14 +48,14 @@ class TechnicianController extends Controller
             ], 404);
         }
 
-        // Authorize that the job belongs to this technician
-        if ($job->assigned_to !== $request->user()->id) {
+        $userId = $request->user()->id;
+        if ($job->assigned_to !== $userId && ! $job->team?->members->contains($userId)) {
             return response()->json([
                 'message' => 'Forbidden: This job is not assigned to you.'
             ], 403);
         }
 
-        $job->load(['technician', 'timeLogs']);
+        $job->load(['technician', 'team.members', 'timeLogs']);
 
         return new JobResource($job);
     }
@@ -70,17 +71,35 @@ class TechnicianController extends Controller
         ]);
 
         $user = $request->user();
-        if (isset($validated['latitude']) && isset($validated['longitude'])) {
-            $user->update([
-                'last_lat' => $validated['latitude'],
-                'last_lng' => $validated['longitude'],
-                'last_location_updated_at' => now(),
-            ]);
+        $updates = ['last_seen_at' => now()];
+        if ($user->current_status === 'on_duty' && isset($validated['latitude'], $validated['longitude'])) {
+            $updates['last_lat'] = $validated['latitude'];
+            $updates['last_lng'] = $validated['longitude'];
+            $updates['last_location_updated_at'] = now();
         }
+        $user->forceFill($updates)->save();
 
         return response()->json([
-            'message' => 'Location updated successfully.'
-        ], 200);
+            'message' => 'Technician activity updated.',
+            'currentStatus' => $user->current_status,
+        ]);
+    }
+
+    public function accept(Request $request, int $id)
+    {
+        $userId = $request->user()->id;
+
+        return DB::transaction(function () use ($id, $userId) {
+            $job = Job::query()->lockForUpdate()->findOrFail($id);
+            abort_unless($job->assigned_to === $userId || $job->team?->members->contains($userId), 403);
+            abort_unless($job->status === 'pending', 409, 'Only pending jobs can be accepted.');
+
+            if ($job->accepted_at === null) {
+                $job->update(['accepted_at' => now(), 'accepted_by' => $userId]);
+            }
+
+            return new JobResource($job);
+        });
     }
 
     /**
@@ -112,11 +131,29 @@ class TechnicianController extends Controller
             ], 400);
         }
 
-        $job = $this->jobRepository->updateStatus($id, 'in-route');
-        
-        // Update tech live status
-        $user = $request->user();
-        $user->update(['current_status' => 'on_duty']);
+        $coordinates = $request->validate([
+            'latitude' => 'required_with:longitude|nullable|numeric|between:-90,90',
+            'longitude' => 'required_with:latitude|nullable|numeric|between:-180,180',
+        ]);
+
+        $job = DB::transaction(function () use ($job, $user, $coordinates) {
+            $job = Job::query()->lockForUpdate()->findOrFail($job->id);
+            abort_unless($job->status === 'pending', 409, 'The job is already in progress.');
+            $job->update([
+                'status' => 'in-route',
+                'accepted_at' => $job->accepted_at ?? now(),
+                'accepted_by' => $job->accepted_by ?? $user->id,
+            ]);
+            $attributes = ['current_status' => 'on_duty'];
+            if (isset($coordinates['latitude'], $coordinates['longitude'])) {
+                $attributes['last_lat'] = $coordinates['latitude'];
+                $attributes['last_lng'] = $coordinates['longitude'];
+                $attributes['last_location_updated_at'] = now();
+            }
+            $user->forceFill($attributes)->save();
+
+            return $job;
+        });
 
         return new JobResource($job);
     }
@@ -150,45 +187,64 @@ class TechnicianController extends Controller
         }
 
         $validated = $request->validate([
-            'hardware_timestamp' => 'required',
+            'hardware_timestamp' => 'required|date',
             'latitude' => 'nullable|numeric|between:-90,90',
             'longitude' => 'nullable|numeric|between:-180,180',
             'member_ids' => 'nullable|array',
             'member_ids.*' => 'integer|exists:users,id',
         ]);
 
+        if ($this->isOutsideJobSite($job, $validated)) {
+            return response()->json([
+                'message' => 'Location Validation Failed: You must be on-site to check in.',
+            ], 400);
+        }
+
         $serverTime = Carbon::now();
         $deviceTime = Carbon::parse($validated['hardware_timestamp']);
         $variance = abs($serverTime->diffInSeconds($deviceTime));
         $tamperFlag = $variance > 300; 
 
-        // Check in current user (Leader / Technician)
-        $timeLog = $this->timeLogRepository->createCheckIn($job->id, $user->id, [
-            'check_in_time' => $serverTime,
-            'check_in_lat' => $validated['latitude'] ?? null,
-            'check_in_lng' => $validated['longitude'] ?? null,
-            'device_tamper_flag' => $tamperFlag,
-        ]);
-        $user->update(['current_status' => 'on_duty']);
+        $timeLog = DB::transaction(function () use ($job, $user, $validated, $serverTime, $tamperFlag, $isTeamMember) {
+            $job = Job::query()->lockForUpdate()->findOrFail($job->id);
+            abort_if(in_array($job->status, ['paused', 'completed'], true), 409, 'This job is paused or completed.');
 
-        // Team Leader Selective Check-In Logic
-        if ($isTeamMember && $job->team->leader() && $job->team->leader()->id === $user->id) {
-            $selectedIds = $validated['member_ids'] ?? [];
-            foreach ($job->team->members as $member) {
-                if ($member->id !== $user->id && in_array($member->id, $selectedIds) && !$this->timeLogRepository->hasActiveLog($member->id)) {
-                    $this->timeLogRepository->createCheckIn($job->id, $member->id, [
-                        'check_in_time' => $serverTime,
-                        'check_in_lat' => $validated['latitude'] ?? null,
-                        'check_in_lng' => $validated['longitude'] ?? null,
-                        'device_tamper_flag' => clone $tamperFlag,
-                    ]);
-                    $member->update(['current_status' => 'on_duty']);
+            // Check in current user (Leader / Technician)
+            $timeLog = $this->timeLogRepository->createCheckIn($job->id, $user->id, [
+                'check_in_time' => $serverTime,
+                'check_in_lat' => $validated['latitude'] ?? null,
+                'check_in_lng' => $validated['longitude'] ?? null,
+                'device_tamper_flag' => $tamperFlag,
+            ]);
+            $user->update(['current_status' => 'on_duty']);
+
+            // Team Leader Selective Check-In Logic
+            if ($isTeamMember && $job->team->leader() && $job->team->leader()->id === $user->id) {
+                $selectedIds = $validated['member_ids'] ?? [];
+                foreach ($job->team->members as $member) {
+                    if ($member->id !== $user->id && in_array($member->id, $selectedIds) && !$this->timeLogRepository->hasActiveLog($member->id)) {
+                        $this->timeLogRepository->createCheckIn($job->id, $member->id, [
+                            'check_in_time' => $serverTime,
+                            'check_in_lat' => $validated['latitude'] ?? null,
+                            'check_in_lng' => $validated['longitude'] ?? null,
+                            'device_tamper_flag' => $tamperFlag,
+                        ]);
+                        $member->update(['current_status' => 'on_duty']);
+                    }
                 }
             }
-        }
 
-        // Update Job state to in-progress
-        $this->jobRepository->updateStatus($job->id, 'in-progress');
+            $job->sessions()->firstOrCreate(['end_time' => null], [
+                'start_time' => $serverTime,
+                'start_lat' => $validated['latitude'] ?? null,
+                'start_lng' => $validated['longitude'] ?? null,
+            ]);
+
+            // Update Job state to in-progress
+            $this->jobRepository->updateStatus($job->id, 'in-progress');
+
+            return $timeLog;
+        });
 
         return response()->json([
             'message' => 'Checked in successfully.',
@@ -228,22 +284,41 @@ class TechnicianController extends Controller
         }
 
         $validated = $request->validate([
-            'hardware_timestamp' => 'required',
+            'hardware_timestamp' => 'required|date',
             'latitude' => 'nullable|numeric|between:-90,90',
             'longitude' => 'nullable|numeric|between:-180,180',
             'member_ids' => 'nullable|array',
             'member_ids.*' => 'integer|exists:users,id',
         ]);
 
+        if ($this->isOutsideJobSite($job, $validated)) {
+            return response()->json([
+                'message' => 'Location Validation Failed: You must be on-site to check out.',
+            ], 400);
+        }
+
         $serverTime = Carbon::now();
         $deviceTime = Carbon::parse($validated['hardware_timestamp']);
         $variance = abs($serverTime->diffInSeconds($deviceTime));
         $tamperFlag = $timeLog->device_tamper_flag || ($variance > 300); 
 
+        $sessions = $job->sessions()->orderBy('start_time')->get();
+
         // Helper to checkout a specific user log
-        $checkoutUserLog = function($userId, $userTimeLog, $isTampered) use ($job, $serverTime, $validated) {
+        $checkoutUserLog = function($userId, $userTimeLog, $isTampered) use ($job, $serverTime, $validated, $sessions) {
             $checkInTime = Carbon::parse($userTimeLog->check_in_time);
-            $totalHours = round($checkInTime->diffInMinutes($serverTime) / 60, 2);
+            $cursor = $checkInTime->copy();
+            $seconds = 0;
+            foreach ($sessions as $session) {
+                $start = $cursor->max($session->start_time);
+                $end = $serverTime->min($session->end_time ?? $serverTime);
+                if ($end->greaterThan($start)) {
+                    $seconds += $start->diffInSeconds($end);
+                    $cursor = $end;
+                }
+            }
+            // Older records may have no work sessions. Keep their elapsed-time calculation.
+            $totalHours = round(($sessions->isEmpty() ? $checkInTime->diffInSeconds($serverTime) : $seconds) / 3600, 2);
             $standardDailyHours = 8.0;
             $regularHours = min($totalHours, $standardDailyHours);
             $otHours = max(0, $totalHours - $standardDailyHours);
@@ -275,20 +350,41 @@ class TechnicianController extends Controller
                 if ($member->id !== $user->id && (empty($selectedIds) || in_array($member->id, $selectedIds))) {
                     $memberLog = $this->timeLogRepository->getActiveLogForJob($job->id, $member->id);
                     if ($memberLog) {
-                        $checkoutUserLog($member->id, $memberLog, clone $tamperFlag);
+                        $checkoutUserLog($member->id, $memberLog, $memberLog->device_tamper_flag || $variance > 300);
                         $member->update(['current_status' => 'off_duty']);
                     }
                 }
             }
         }
 
-        // Update Job state to completed
-        $this->jobRepository->updateStatus($job->id, 'completed');
+        if (! $job->timeLogs()->whereNull('check_out_time')->exists()) {
+            $job->sessions()->whereNull('end_time')->update([
+                'end_time' => $serverTime,
+                'end_lat' => $validated['latitude'] ?? null,
+                'end_lng' => $validated['longitude'] ?? null,
+            ]);
+            $this->jobRepository->updateStatus($job->id, 'completed');
+        }
 
         return response()->json([
             'message' => 'Checked out successfully.',
             'timeLog' => new TimeLogResource($timeLog->fresh()),
         ], 200);
+    }
+
+    private function isOutsideJobSite(Job $job, array $coordinates): bool
+    {
+        if ($job->latitude === null || $job->longitude === null) {
+            return false;
+        }
+
+        return ! isset($coordinates['latitude'], $coordinates['longitude'])
+            || $this->calculateDistance(
+                $job->latitude,
+                $job->longitude,
+                (float) $coordinates['latitude'],
+                (float) $coordinates['longitude'],
+            ) > 500;
     }
 
     /**
@@ -305,7 +401,7 @@ class TechnicianController extends Controller
              cos(deg2rad($lat1)) * cos(deg2rad($lat2)) *
              sin($lngDelta / 2) * sin($lngDelta / 2);
 
-        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+        $c = 2 * atan2(sqrt($a), sqrt(max(0, 1 - $a)));
 
         return $earthRadius * $c;
     }

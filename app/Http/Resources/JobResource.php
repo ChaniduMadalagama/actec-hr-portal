@@ -23,6 +23,7 @@ class JobResource extends JsonResource
             'longitude' => $this->longitude,
             'issueDescription' => $this->issue_description,
             'status' => $this->status,
+            'acceptedAt' => $this->accepted_at?->toIso8601String(),
             'jobType' => $this->job_type,
             'category' => $this->category,
             'assignedTo' => $this->assigned_to,

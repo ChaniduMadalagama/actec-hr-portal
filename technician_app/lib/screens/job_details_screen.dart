@@ -1,6 +1,7 @@
+import '../core/job_location.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:image_picker/image_picker.dart';
+import 'job_photo_picker.dart';
 import '../models/job.dart';
 import '../services/api_service.dart';
 import '../core/theme.dart';
@@ -18,6 +19,7 @@ class JobDetailsScreen extends StatefulWidget {
 class _JobDetailsScreenState extends State<JobDetailsScreen> {
   late Job _job;
   bool _isLoading = false;
+  bool _photosUploadedForCheckout = false;
   String? _statusMessage;
 
   @override
@@ -28,35 +30,9 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
 
   Future<Position?> _getCurrentLocation() async {
     try {
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
-        _showError('Location services are disabled on your device.');
-        return null;
-      }
-
-      LocationPermission permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-        if (permission == LocationPermission.denied) {
-          _showError('Location permission was denied.');
-          return null;
-        }
-      }
-
-      if (permission == LocationPermission.deniedForever) {
-        _showError(
-          'Location permission is permanently denied. Please enable it in system settings.',
-        );
-        return null;
-      }
-
-      return await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-        ),
-      );
+      return await captureJobLocation();
     } catch (e) {
-      _showError('Error retrieving location: $e');
+      if (mounted) _showError('Could not get your location: $e');
       return null;
     }
   }
@@ -94,22 +70,23 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
 
     try {
       if (_job.status.toLowerCase() == 'pending') {
+        if (_job.acceptedAt == null) {
+          await ApiService.acceptJob(_job.id);
+          if (mounted) {
+            setState(
+              () =>
+                  _job = _job.withStatus('pending', acceptedAt: DateTime.now()),
+            );
+          }
+          return;
+        }
         // Start Route API
-        final result = await ApiService.startRoute(_job.id);
+        final position = await _getCurrentLocation();
+        if (position == null) return;
+        final result = await ApiService.startRoute(_job.id, position);
         if (result['success']) {
           setState(() {
-            _job = Job(
-              id: _job.id,
-              clientName: _job.clientName,
-              clientPhone: _job.clientPhone,
-              serviceAddress: _job.serviceAddress,
-              latitude: _job.latitude,
-              longitude: _job.longitude,
-              issueDescription: _job.issueDescription,
-              status: 'in-route',
-              assignedTo: _job.assignedTo,
-              scheduledAt: _job.scheduledAt,
-            );
+            _job = _job.withStatus('in-route');
           });
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
@@ -150,18 +127,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
         );
         if (result['success']) {
           setState(() {
-            _job = Job(
-              id: _job.id,
-              clientName: _job.clientName,
-              clientPhone: _job.clientPhone,
-              serviceAddress: _job.serviceAddress,
-              latitude: _job.latitude,
-              longitude: _job.longitude,
-              issueDescription: _job.issueDescription,
-              status: 'in-progress',
-              assignedTo: _job.assignedTo,
-              scheduledAt: _job.scheduledAt,
-            );
+            _job = _job.withStatus('in-progress');
           });
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
@@ -174,26 +140,12 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
           _showError(result['message']);
         }
       } else if (_job.status.toLowerCase() == 'in-progress') {
-        // Upload photo and check out
-        final picker = ImagePicker();
-        final XFile? image = await picker.pickImage(source: ImageSource.camera);
-        if (image == null) {
-          setState(() => _isLoading = false);
-          return;
-        }
-
-        setState(() {
-          _statusMessage = "Uploading photo...";
-        });
-
-        final uploadResult = await ApiService.uploadJobPhoto(
-          _job.id,
-          image.path,
-        );
-        if (!uploadResult['success']) {
-          _showError(uploadResult['message']);
-          setState(() => _isLoading = false);
-          return;
+        if (!_photosUploadedForCheckout) {
+          final photos = await _selectJobPhotos();
+          if (photos == null || !mounted) return;
+          setState(() => _statusMessage = 'Uploading photos…');
+          if (!await _sendJobPhotos(photos) || !mounted) return;
+          _photosUploadedForCheckout = true;
         }
 
         // Check Out API
@@ -214,18 +166,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
         );
         if (result['success']) {
           setState(() {
-            _job = Job(
-              id: _job.id,
-              clientName: _job.clientName,
-              clientPhone: _job.clientPhone,
-              serviceAddress: _job.serviceAddress,
-              latitude: _job.latitude,
-              longitude: _job.longitude,
-              issueDescription: _job.issueDescription,
-              status: 'completed',
-              assignedTo: _job.assignedTo,
-              scheduledAt: _job.scheduledAt,
-            );
+            _job = _job.withStatus('completed');
           });
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
@@ -257,18 +198,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
         );
         if (result['success']) {
           setState(() {
-            _job = Job(
-              id: _job.id,
-              clientName: _job.clientName,
-              clientPhone: _job.clientPhone,
-              serviceAddress: _job.serviceAddress,
-              latitude: _job.latitude,
-              longitude: _job.longitude,
-              issueDescription: _job.issueDescription,
-              status: 'in-progress',
-              assignedTo: _job.assignedTo,
-              scheduledAt: _job.scheduledAt,
-            );
+            _job = _job.withStatus('in-progress');
           });
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
@@ -314,18 +244,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
       );
       if (result['success']) {
         setState(() {
-          _job = Job(
-            id: _job.id,
-            clientName: _job.clientName,
-            clientPhone: _job.clientPhone,
-            serviceAddress: _job.serviceAddress,
-            latitude: _job.latitude,
-            longitude: _job.longitude,
-            issueDescription: _job.issueDescription,
-            status: 'paused',
-            assignedTo: _job.assignedTo,
-            scheduledAt: _job.scheduledAt,
-          );
+          _job = _job.withStatus('paused');
         });
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -347,18 +266,54 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     }
   }
 
+  Future<List<String>?> _selectJobPhotos() {
+    return Navigator.of(context).push<List<String>>(
+      MaterialPageRoute(builder: (_) => const JobPhotoPicker()),
+    );
+  }
+
+  Future<bool> _sendJobPhotos(List<String> photos) async {
+    final result = await ApiService.uploadJobPhotos(_job.id, photos);
+    if (!mounted) return false;
+    if (result['success'] == true) return true;
+    _showError(result['message'] ?? 'Could not upload the photos.');
+    return false;
+  }
+
+  Future<void> _uploadCompletionPhoto() async {
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
+    try {
+      final photos = await _selectJobPhotos();
+      if (photos == null ||
+          !mounted ||
+          !await _sendJobPhotos(photos) ||
+          !mounted)
+        return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Job photos uploaded.')));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
   Widget _buildActionButton() {
     final status = _job.status.toLowerCase();
     final label = switch (status) {
-      'pending' => 'Start route',
+      'pending' => _job.acceptedAt == null ? 'Accept job' : 'Start route',
       'in-route' => 'Check in',
-      'in-progress' => 'Complete job and upload photo',
+      'in-progress' => 'Complete job and upload photos',
       'paused' => 'Resume job',
       _ => null,
     };
 
     if (label == null) {
-      return const DispatchStatus('Completed', color: AppTheme.secondaryAccent);
+      return DispatchButton(
+        label: 'Upload job photos',
+        busy: _isLoading,
+        onPressed: _uploadCompletionPhoto,
+      );
     }
 
     final mainButton = SizedBox(

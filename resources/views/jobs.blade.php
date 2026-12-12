@@ -19,6 +19,18 @@
                 <option value="completed">Completed</option>
             </select>
         </label>
+        <label class="field select">Job type
+            <select id="job-type" name="type">
+                <option value="">All job types</option>
+                <option value="personal">Personal</option>
+                <option value="subcontract">Subcontract</option>
+            </select>
+        </label>
+        <label class="field select">Category
+            <select id="job-category" name="category">
+                <option value="">All categories</option>
+            </select>
+        </label>
         <button type="button" class="button" id="retry-jobs" hidden>Retry</button>
     </div>
     <p class="scroll-hint">Scroll the table to see more columns.</p>
@@ -39,8 +51,17 @@
         </div>
     </div>
 </section>
+<dialog id="job-photos-dialog" class="photo-dialog" aria-labelledby="job-photos-title">
+    <div class="menu-heading">
+        <h2 id="job-photos-title">Job photos</h2>
+        <form method="dialog"><button class="button">Close</button></form>
+    </div>
+    <p id="job-photos-status" class="secondary" role="status"></p>
+    <ul id="job-photo-grid" class="job-photo-grid"></ul>
+</dialog>
 @endsection
 
 @section('scripts')
 <script src="{{ asset('dispatch/jobs.js') }}"></script>
+<script src="{{ asset('dispatch/job-photos.js') }}"></script>
 @endsection

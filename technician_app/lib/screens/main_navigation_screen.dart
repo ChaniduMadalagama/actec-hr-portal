@@ -19,17 +19,20 @@ class MainNavigationScreen extends StatefulWidget {
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();
 }
 
-class _MainNavigationScreenState extends State<MainNavigationScreen> {
+class _MainNavigationScreenState extends State<MainNavigationScreen>
+    with WidgetsBindingObserver {
   int _currentIndex = 0;
   User? _user;
   bool _isLoading = true;
   Timer? _locationTimer;
+  bool _updatingActivity = false;
 
   late List<Widget> _tabs = [];
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initApp();
   }
 
@@ -58,33 +61,67 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             const TimeLogsScreen(),
             const MoreTab(),
           ];
-          if (user?.currentStatus == 'on_duty') {
-            _startLocationUpdates();
-          }
         }
         _isLoading = false;
       });
+      if (user?.role == 'technician') _startActivityUpdates();
     }
   }
 
-  void _startLocationUpdates() {
-    _locationTimer = Timer.periodic(const Duration(minutes: 1), (timer) async {
-      try {
-        final pos = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.high,
-          ),
-        );
-        await ApiService.updateLocation(pos.latitude, pos.longitude);
-      } catch (e) {
-        print('Location tracking error: $e');
-      }
-    });
+  void _startActivityUpdates() {
+    _locationTimer?.cancel();
+    unawaited(_reportActivity());
+    _locationTimer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => unawaited(_reportActivity()),
+    );
+  }
+
+  Future<void> _reportActivity() async {
+    if (_updatingActivity) return;
+    _updatingActivity = true;
+    try {
+      final isOnDuty = await ApiService.updateLocation();
+      if (!mounted || _locationTimer == null || !isOnDuty) return;
+      if (!await Geolocator.isLocationServiceEnabled()) return;
+      final permission = await Geolocator.checkPermission();
+      if (permission != LocationPermission.always &&
+          permission != LocationPermission.whileInUse)
+        return;
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 15),
+        ),
+      );
+      if (!mounted || _locationTimer == null) return;
+      await ApiService.updateLocation(
+        latitude: position.latitude,
+        longitude: position.longitude,
+      );
+    } catch (error) {
+      debugPrint('Technician activity update failed: $error');
+    } finally {
+      _updatingActivity = false;
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_user?.role != 'technician') return;
+    if (state == AppLifecycleState.resumed) {
+      _startActivityUpdates();
+    } else {
+      _locationTimer?.cancel();
+      _locationTimer = null;
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _locationTimer?.cancel();
+    _locationTimer = null;
     super.dispose();
   }
 

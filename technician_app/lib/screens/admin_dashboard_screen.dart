@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:forui/forui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -15,6 +16,8 @@ class AdminDashboardTab extends StatefulWidget {
 
 class _AdminDashboardTabState extends State<AdminDashboardTab> {
   bool _isLoading = true;
+  bool _fetching = false;
+  Timer? _refreshTimer;
   List<dynamic> _technicians = [];
   List<Job> _activeJobs = [];
   int _segmentedValue = 0; // 0: Live Map, 1: Ongoing Jobs
@@ -23,10 +26,15 @@ class _AdminDashboardTabState extends State<AdminDashboardTab> {
   void initState() {
     super.initState();
     _fetchData();
+    _refreshTimer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => _fetchData(),
+    );
   }
 
   Future<void> _fetchData() async {
-    setState(() => _isLoading = true);
+    if (_fetching) return;
+    _fetching = true;
     try {
       final techs = await ApiService.getAdminTechnicians();
       final jobsData = await ApiService.getAdminJobs(status: 'active');
@@ -44,7 +52,15 @@ class _AdminDashboardTabState extends State<AdminDashboardTab> {
       }
     } catch (e) {
       if (mounted) setState(() => _isLoading = false);
+    } finally {
+      _fetching = false;
     }
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _openMap(double lat, double lng) async {
@@ -125,6 +141,12 @@ class _AdminDashboardTabState extends State<AdminDashboardTab> {
       itemBuilder: (context, index) {
         final tech = _technicians[index];
         final bool isOnDuty = tech['currentStatus'] == 'on_duty';
+        final lastSeen = DateTime.tryParse(
+          tech['lastSeenAt']?.toString() ?? '',
+        );
+        final online =
+            lastSeen != null &&
+            DateTime.now().difference(lastSeen) < const Duration(minutes: 3);
         final lastLat = tech['lastLat'];
         final lastLng = tech['lastLng'];
         final lastUpdated = tech['lastLocationUpdatedAt'];
@@ -175,6 +197,8 @@ class _AdminDashboardTabState extends State<AdminDashboardTab> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 8),
+                  DispatchStatus(online ? 'Online' : 'Offline'),
                   const SizedBox(height: 4),
                   Text(
                     '@${tech['username']}',

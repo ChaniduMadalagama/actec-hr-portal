@@ -26,9 +26,10 @@
             ? `${escape(date.format(parsed))}<span class="secondary">${escape(time.format(parsed))}</span>`
             : 'Unscheduled';
     };
-    const request = async (path, method = 'GET') => {
+    const request = async (path, method = 'GET', signal) => {
         const response = await fetch(path, {
             method,
+            signal,
             headers: { Authorization: `Bearer ${localStorage.getItem('api_token')}`, Accept: 'application/json' },
         });
         if (!response.ok) throw new Error(`Request failed (${response.status})`);

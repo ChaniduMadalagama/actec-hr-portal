@@ -28,6 +28,8 @@ Route::prefix('v1')->group(function () {
         
         Route::post('jobs', [AdminController::class, 'createJob']);
         Route::get('jobs', [AdminController::class, 'listJobs']);
+        Route::get('jobs/{job}/photos', [\App\Http\Controllers\Api\V1\JobPhotoController::class, 'index']);
+        Route::get('jobs/{job}/photos/{photo}', [\App\Http\Controllers\Api\V1\JobPhotoController::class, 'show']);
         
         Route::get('logs/time-tracking', [AdminController::class, 'listTimeTrackingLogs']);
         Route::post('logs/time-tracking/{id}/override', [AdminController::class, 'overrideTimeLog']);
@@ -48,12 +50,13 @@ Route::prefix('v1')->group(function () {
     Route::prefix('tech')->middleware(['auth:sanctum', 'role.technician'])->group(function () {
         Route::get('jobs/assigned', [TechnicianController::class, 'assignedJobs']);
         Route::get('jobs/{id}', [TechnicianController::class, 'jobDetails']);
+        Route::post('jobs/{id}/accept', [TechnicianController::class, 'accept']);
         Route::post('jobs/{id}/start-route', [TechnicianController::class, 'startRoute']);
         Route::post('jobs/{id}/check-in', [TechnicianController::class, 'checkIn']);
         Route::post('jobs/{id}/check-out', [TechnicianController::class, 'checkOut']);
         Route::post('jobs/{id}/pause', [\App\Http\Controllers\Api\V1\JobSessionController::class, 'pause']);
         Route::post('jobs/{id}/resume', [\App\Http\Controllers\Api\V1\JobSessionController::class, 'resume']);
-        Route::post('jobs/{id}/photos', [\App\Http\Controllers\Api\V1\JobPhotoController::class, 'upload']);
+        Route::post('jobs/{job}/photos', [\App\Http\Controllers\Api\V1\JobPhotoController::class, 'upload']);
         Route::post('location', [TechnicianController::class, 'updateLocation']);
         Route::get('logs/time-tracking', [TechnicianController::class, 'myTimeLogs']);
         

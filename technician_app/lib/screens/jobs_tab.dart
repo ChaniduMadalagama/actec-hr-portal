@@ -1,3 +1,4 @@
+import '../core/job_location.dart';
 import 'package:flutter/material.dart';
 import 'package:forui/forui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -35,7 +36,7 @@ class _JobsTabState extends State<JobsTab> {
     });
 
     try {
-      final jobs = await ApiService.getAssignedJobs();
+      final jobs = await ApiService.getAssignedJobs(includeCompleted: true);
       if (mounted) {
         setState(() {
           _jobs = jobs;
@@ -58,7 +59,9 @@ class _JobsTabState extends State<JobsTab> {
       final status = job.status.toLowerCase();
       if (_selectedFilter == 'pending') return status == 'pending';
       if (_selectedFilter == 'active')
-        return status == 'in-route' || status == 'in-progress';
+        return status == 'in-route' ||
+            status == 'in-progress' ||
+            status == 'paused';
       if (_selectedFilter == 'completed') return status == 'completed';
       return true;
     }).toList();
@@ -70,7 +73,9 @@ class _JobsTabState extends State<JobsTab> {
       final status = job.status.toLowerCase();
       if (filter == 'pending') return status == 'pending';
       if (filter == 'active')
-        return status == 'in-route' || status == 'in-progress';
+        return status == 'in-route' ||
+            status == 'in-progress' ||
+            status == 'paused';
       if (filter == 'completed') return status == 'completed';
       return false;
     }).length;
@@ -79,7 +84,12 @@ class _JobsTabState extends State<JobsTab> {
   Future<void> _handleStartRoute(Job job) async {
     setState(() => _isActionProcessing = true);
     try {
-      final res = await ApiService.startRoute(job.id);
+      if (job.acceptedAt == null) {
+        await ApiService.acceptJob(job.id);
+        return;
+      }
+      final position = await captureJobLocation();
+      final res = await ApiService.startRoute(job.id, position);
       if (res['success']) {
         if (mounted) {
           await NavigationHelper.launchGoogleMaps(
@@ -211,15 +221,16 @@ class _JobsTabState extends State<JobsTab> {
     final members = (job.team?['members'] as List<dynamic>?) ?? [];
     if (members.isNotEmpty) {
       selectedMembers = await _selectTeamMembers(job, 'Team Check In');
-      if (selectedMembers == null) return;
+      if (!mounted || selectedMembers == null) return;
     }
 
     setState(() => _isActionProcessing = true);
     try {
+      final position = await captureJobLocation();
       final res = await ApiService.checkIn(
         job.id,
-        0.0,
-        0.0,
+        position.latitude,
+        position.longitude,
         memberIds: selectedMembers,
       );
       if (res['success']) {
@@ -247,15 +258,16 @@ class _JobsTabState extends State<JobsTab> {
     final members = (job.team?['members'] as List<dynamic>?) ?? [];
     if (members.isNotEmpty) {
       selectedMembers = await _selectTeamMembers(job, 'Team Check Out');
-      if (selectedMembers == null) return;
+      if (!mounted || selectedMembers == null) return;
     }
 
     setState(() => _isActionProcessing = true);
     try {
+      final position = await captureJobLocation();
       final res = await ApiService.checkOut(
         job.id,
-        0.0,
-        0.0,
+        position.latitude,
+        position.longitude,
         memberIds: selectedMembers,
       );
       if (res['success']) {
@@ -616,7 +628,7 @@ class _JobsTabState extends State<JobsTab> {
               SizedBox(
                 width: double.infinity,
                 child: DispatchButton(
-                  label: 'Start route',
+                  label: job.acceptedAt == null ? 'Accept job' : 'Start route',
                   onPressed: () => _handleStartRoute(job),
                 ),
               ),

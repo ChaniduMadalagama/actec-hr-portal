@@ -9,6 +9,7 @@ class Job {
   final String status;
   final int assignedTo;
   final DateTime? scheduledAt;
+  final DateTime? acceptedAt;
   final String? jobType;
   final String? category;
   final int? teamId;
@@ -25,11 +26,30 @@ class Job {
     required this.status,
     required this.assignedTo,
     this.scheduledAt,
+    this.acceptedAt,
     this.jobType,
     this.category,
     this.teamId,
     this.team,
   });
+
+  Job withStatus(String status, {DateTime? acceptedAt}) => Job(
+    id: id,
+    clientName: clientName,
+    clientPhone: clientPhone,
+    serviceAddress: serviceAddress,
+    latitude: latitude,
+    longitude: longitude,
+    issueDescription: issueDescription,
+    status: status,
+    assignedTo: assignedTo,
+    scheduledAt: scheduledAt,
+    acceptedAt: acceptedAt ?? this.acceptedAt,
+    jobType: jobType,
+    category: category,
+    teamId: teamId,
+    team: team,
+  );
 
   factory Job.fromJson(Map<String, dynamic> json) {
     return Job(
@@ -45,6 +65,7 @@ class Job {
       scheduledAt: json['scheduledAt'] != null
           ? DateTime.tryParse(json['scheduledAt'] as String)
           : null,
+      acceptedAt: DateTime.tryParse(json['acceptedAt']?.toString() ?? ''),
       jobType: json['jobType'] as String?,
       category: json['category'] as String?,
       teamId: json['teamId'] as int?,
