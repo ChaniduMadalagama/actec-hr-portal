@@ -3,6 +3,7 @@ import 'package:forui/forui.dart';
 import '../services/api_service.dart';
 import '../models/user.dart';
 import '../core/theme.dart';
+import '../core/dispatch_widgets.dart';
 import 'login_screen.dart';
 import 'change_password_screen.dart' as change_password_screen;
 import 'leave_application_screen.dart' as leave_application_screen;
@@ -83,135 +84,42 @@ class _MoreTabState extends State<MoreTab> {
     final bool isOnDuty = _user?.currentStatus == 'on_duty';
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+      padding: const EdgeInsets.symmetric(horizontal: AppTheme.gutter),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Profile Card Header
-          SizedBox(
-            width: double.infinity,
-            child: FCard.raw(
-              child: Container(
-                padding: const EdgeInsets.all(24.0),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: AppTheme.secondaryAccent.withValues(alpha: 0.25),
-                    width: 1.2,
+          const DispatchHeading('Account'),
+          DispatchRecord(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _user?.name ?? 'Technician',
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
-                ),
-                child: Column(
-                  children: [
-                    // Avatar Ring
-                    Container(
-                      width: 80,
-                      height: 80,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: AppTheme.secondaryAccent.withValues(alpha: 0.1),
-                        border: Border.all(
-                          color: AppTheme.secondaryAccent.withValues(
-                            alpha: 0.4,
-                          ),
-                          width: 2,
-                        ),
-                      ),
-                      child: const Icon(
-                        Icons.person_outline,
-                        size: 44,
-                        color: AppTheme.secondaryAccent,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // User Name
+                  const SizedBox(height: 4),
+                  if (_user case final user?)
                     Text(
-                      _user?.name ?? 'Technician Name',
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                      '@${user.username}',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 16,
+                    runSpacing: 8,
+                    children: [
+                      Text(
+                        _user?.role == 'admin' ? 'Administrator' : 'Technician',
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '@${_user?.username ?? 'username'}',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: AppTheme.textOutline,
+                      DispatchStatus(
+                        isOnDuty ? 'On duty' : 'Off duty',
+                        color: isOnDuty ? AppTheme.secondaryAccent : null,
                       ),
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Badges Row
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.secondary.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: AppTheme.secondary),
-                          ),
-                          child: Text(
-                            (_user?.role ?? 'Technician').toUpperCase(),
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: AppTheme.secondaryAccent,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: (isOnDuty ? Colors.green : Colors.grey)
-                                .withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: (isOnDuty ? Colors.green : Colors.grey)
-                                  .withValues(alpha: 0.4),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 7,
-                                height: 7,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: isOnDuty
-                                      ? Colors.greenAccent
-                                      : Colors.grey,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                isOnDuty ? 'ON DUTY' : 'OFF DUTY',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: isOnDuty
-                                      ? Colors.greenAccent
-                                      : Colors.grey,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
@@ -314,12 +222,12 @@ class _MoreTabState extends State<MoreTab> {
             ),
           ),
           const SizedBox(height: 12),
-          FCard.raw(
+          DispatchRecord(
             child: Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.white10),
+                borderRadius: BorderRadius.circular(AppTheme.radius),
+                border: Border.all(color: AppTheme.divider),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -350,7 +258,7 @@ class _MoreTabState extends State<MoreTab> {
                       variant: FButtonVariant.outline,
                       prefix: const Icon(Icons.save_outlined, size: 16),
                       onPress: _saveServerUrl,
-                      child: const Text('Save Server Configuration'),
+                      child: const Text('Save server URL'),
                     ),
                   ),
                 ],
@@ -366,7 +274,7 @@ class _MoreTabState extends State<MoreTab> {
               variant: FButtonVariant.destructive,
               prefix: const Icon(Icons.logout, color: AppTheme.error, size: 18),
               onPress: _logout,
-              child: const Text('Terminate Session (Logout)'),
+              child: const Text('Sign out'),
             ),
           ),
           const SizedBox(height: 24),
@@ -380,38 +288,12 @@ class _MoreTabState extends State<MoreTab> {
     required String label,
     required String value,
   }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: FCard.raw(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white10),
-          ),
-          child: Row(
-            children: [
-              Icon(icon, size: 18, color: AppTheme.secondaryAccent),
-              const SizedBox(width: 12),
-              Text(
-                label,
-                style: const TextStyle(
-                  color: AppTheme.textOutline,
-                  fontSize: 13,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                value,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-        ),
+    return DispatchRecord(
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(icon, color: AppTheme.textOutline),
+        title: Text(label),
+        subtitle: Text(value),
       ),
     );
   }

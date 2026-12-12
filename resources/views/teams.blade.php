@@ -1,42 +1,34 @@
-@extends('layouts.app')
+@extends('layouts.dispatch')
 
-@slot('title')
-    Team Management - LogiFlow Dispatch
-@endslot
+@section('title', 'Teams')
+@section('admin-utilities', '1')
 
 @section('header-actions')
-<button onclick="openModal()" class="bg-secondary text-on-secondary px-6 py-2 rounded-lg flex items-center gap-2 font-semibold text-body-sm transition-all shadow-lg shadow-primary/20 hover:brightness-105 active:scale-95">
-    <span class="material-symbols-outlined text-[20px]">groups</span>
-    Create New Team
-</button>
+<button type="button" class="button primary" onclick="openModal()">+ New team</button>
 @endsection
 
 @section('content')
-<div class="flex items-center justify-between mb-4">
-    <div>
-        <h2 class="font-headline-lg text-headline-lg text-white mb-1">Team Management</h2>
-        <p class="text-outline font-body-md">Create dispatch teams, elect leaders, and organize workforce.</p>
-    </div>
-</div>
+@include('dispatch.heading', ['heading' => 'Teams', 'description' => 'Organize technician teams and assign team leads.'])
+<div class="message" id="load-error" hidden><span role="status">Could not load teams.</span> <button class="button" type="button" onclick="loadTeams()">Retry</button></div>
 
 <!-- Team Directory Table -->
-<div class="glass-card rounded-xl overflow-hidden shadow-2xl">
-    <div class="px-6 py-5 border-b border-white/10 flex items-center justify-between">
-        <h2 class="text-headline-md font-headline-md text-on-surface text-white">Active Teams</h2>
+<div class="panel rounded-lg overflow-hidden">
+    <div class="section-heading">
+        <h2 class="text-headline-md text-on-surface">Active Teams</h2>
     </div>
-    <div class="overflow-x-auto">
+    <div class="table-scroll admin-table-scroll" tabindex="0" role="region" aria-label="Table results">
         <table class="w-full text-left border-collapse">
             <thead>
-                <tr class="bg-white/5 border-b border-white/10">
-                    <th class="px-6 py-4 text-label-caps font-label-caps text-on-surface-variant uppercase tracking-wider">Team Name</th>
-                    <th class="px-6 py-4 text-label-caps font-label-caps text-on-surface-variant uppercase tracking-wider">Members</th>
-                    <th class="px-6 py-4 text-label-caps font-label-caps text-on-surface-variant uppercase tracking-wider">Leader</th>
-                    <th class="px-6 py-4 text-label-caps font-label-caps text-on-surface-variant uppercase tracking-wider text-right">Actions</th>
+                <tr class="bg-surface-container-low border-b border-outline-variant">
+                    <th scope="col" class="px-6 py-4 text-label-caps text-on-surface-variant">Team Name</th>
+                    <th scope="col" class="px-6 py-4 text-label-caps text-on-surface-variant">Members</th>
+                    <th scope="col" class="px-6 py-4 text-label-caps text-on-surface-variant">Leader</th>
+                    <th scope="col" class="px-6 py-4 text-label-caps text-on-surface-variant text-right">Actions</th>
                 </tr>
             </thead>
-            <tbody id="teamsTableBody" class="divide-y divide-white/5">
+            <tbody id="teamsTableBody" class="divide-y divide-outline-variant">
                 <tr>
-                    <td colspan="4" class="px-6 py-8 text-center text-outline">Loading teams...</td>
+                    <td colspan="4" class="px-6 py-8 text-center text-outline">Loading teams…</td>
                 </tr>
             </tbody>
         </table>
@@ -44,41 +36,41 @@
 </div>
 
 <!-- Team Modal Overlay -->
-<div class="fixed inset-0 z-[100] hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-6" id="teamModal">
-    <div class="glass-modal w-full max-w-2xl rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        <div class="px-8 py-5 border-b border-white/10 flex justify-between items-center bg-white/5">
+<dialog id="teamModal" class="admin-dialog" aria-labelledby="modalTitle">
+    <div class="dialog-content w-full max-w-2xl rounded-lg overflow-hidden flex flex-col max-h-[90vh]">
+        <div class="dialog-heading border-b border-outline-variant flex justify-between items-center bg-surface-container-low">
             <div>
-                <h2 class="font-headline-sm text-headline-sm font-bold text-on-surface text-white" id="modalTitle">Create New Team</h2>
+                <h2 class="text-headline-sm font-bold text-on-surface" id="modalTitle">Create New Team</h2>
                 <p class="text-body-sm text-on-surface-variant" id="modalDesc">Assemble a new dispatch unit.</p>
             </div>
-            <button class="p-2 hover:bg-white/10 rounded-full text-white transition-colors" onclick="closeModal()">
-                <span class="material-symbols-outlined">close</span>
+            <button class="p-2 hover:bg-white/10 rounded-md text-on-surface transition-colors" onclick="closeModal()" aria-label="Close">
+                <span aria-hidden="true" class="material-symbols-outlined">close</span>
             </button>
         </div>
-        <div class="overflow-y-auto p-8 space-y-6 flex-1">
+        <div class="overflow-y-auto dialog-body space-y-4 flex-1">
             <div class="space-y-2">
-                <label class="font-label-caps text-label-caps text-on-surface-variant block">TEAM NAME</label>
-                <input class="w-full bg-[#1A1B3A] border border-white/10 rounded-lg px-4 py-3 text-white focus:ring-2 focus:ring-secondary focus:border-transparent outline-none" id="teamName" placeholder="e.g. Alpha Squad" required type="text" />
+                <label class="text-label-caps text-on-surface-variant block" for="teamName">Team name</label>
+                <input name="teamName" class="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 text-on-surface focus:ring-2 focus:ring-secondary focus:border-transparent outline-none" id="teamName" placeholder="e.g. Alpha Squad" required type="text" />
             </div>
-            
-            <div id="membersSection" class="hidden space-y-4 pt-4 border-t border-white/10">
-                <h3 class="font-bold text-white">Manage Members</h3>
+
+            <div id="membersSection" class="hidden space-y-4 pt-4 border-t border-outline-variant">
+                <h3 class="font-bold text-on-surface">Manage Members</h3>
                 <p class="text-body-sm text-outline">Select technicians and assign a single leader.</p>
                 <div class="space-y-2 max-h-[300px] overflow-y-auto pr-2" id="techChecklist">
-                    <p class="text-outline text-sm">Loading technicians...</p>
+                    <p class="text-outline text-sm">Loading technicians…</p>
                 </div>
             </div>
         </div>
-        
-        <div class="px-8 py-5 border-t border-white/10 bg-white/5 flex justify-end gap-4">
+
+        <div class="dialog-footer border-t border-outline-variant bg-surface-container-low flex justify-end gap-4">
             <button class="px-4 py-2.5 font-bold text-on-surface-variant hover:bg-white/10 rounded-lg transition-colors" onclick="closeModal()" type="button">Cancel</button>
-            <button class="px-6 py-2.5 bg-secondary text-on-secondary font-bold rounded-lg shadow-lg shadow-secondary/20 hover:brightness-105 active:scale-95 transition-all flex items-center gap-2" id="saveTeamBtn" onclick="saveTeam()">
-                <span class="material-symbols-outlined text-sm">save</span>
+            <button class="px-6 py-2.5 bg-secondary text-on-secondary font-bold rounded-lg hover:brightness-105 active:scale-95 flex items-center gap-2" id="saveTeamBtn" onclick="saveTeam()">
+                <span aria-hidden="true" class="material-symbols-outlined text-sm">save</span>
                 Save Team
             </button>
         </div>
     </div>
-</div>
+</dialog>
 @endsection
 
 @section('scripts')
@@ -105,14 +97,17 @@
     }
 
     async function loadTeams() {
+        const error = document.getElementById('load-error');
+        error.hidden = true;
         const token = localStorage.getItem('api_token');
         try {
             const response = await fetch('/api/v1/admin/teams', {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
+            if (!response.ok) throw new Error("List request failed");
             const data = await response.json();
             const tbody = document.getElementById('teamsTableBody');
-            
+
             if (data.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="4" class="px-6 py-8 text-center text-outline">No teams found.</td></tr>`;
                 return;
@@ -120,21 +115,21 @@
 
             tbody.innerHTML = data.map(team => {
                 const leader = team.members ? team.members.find(m => m.pivot && m.pivot.is_leader) : null;
-                const leaderName = leader ? leader.name : '<span class="text-error text-xs uppercase font-bold">No Leader</span>';
+                const leaderName = leader ? escapeHtml(leader.name) : '<span class="text-error text-xs font-bold">No Leader</span>';
                 const count = team.members ? team.members.length : 0;
-                
+
                 return `
                     <tr class="hover:bg-white/[0.02] transition-colors group">
-                        <td class="px-6 py-5 text-white font-bold">${escapeHtml(team.name)}</td>
+                        <td class="px-6 py-5 text-on-surface font-bold">${escapeHtml(team.name)}</td>
                         <td class="px-6 py-5 text-on-surface-variant">
                             <div class="flex items-center gap-2">
-                                <span class="material-symbols-outlined text-sm">group</span>
+                                <span aria-hidden="true" class="material-symbols-outlined text-sm">group</span>
                                 ${count} members
                             </div>
                         </td>
                         <td class="px-6 py-5 text-on-surface-variant">${leaderName}</td>
                         <td class="px-6 py-5 text-right">
-                            <button onclick="editTeam(${team.id}, '${escapeHtml(team.name)}', ${escapeHtml(JSON.stringify(team.members || []))})" class="px-3 py-1.5 border border-white/10 hover:border-secondary hover:text-secondary rounded-lg font-semibold text-xs transition-colors text-white">
+                            <button onclick="editTeam(${team.id}, ${escapeHtml(JSON.stringify(team.name))}, ${escapeHtml(JSON.stringify(team.members || []))})" class="px-3 py-1.5 border border-outline-variant hover:border-secondary hover:text-secondary rounded-lg font-semibold text-xs transition-colors text-on-surface">
                                 Manage Team
                             </button>
                         </td>
@@ -143,7 +138,8 @@
             }).join('');
         } catch (err) {
             console.error(err);
-            document.getElementById('teamsTableBody').innerHTML = `<tr><td colspan="4" class="px-6 py-8 text-center text-error">Failed to load teams.</td></tr>`;
+            error.hidden = false;
+            document.getElementById('teamsTableBody').innerHTML = Dispatch.rowMessage(4, 'Data unavailable.');
         }
     }
 
@@ -153,8 +149,8 @@
         document.getElementById('modalTitle').innerText = 'Create New Team';
         document.getElementById('modalDesc').innerText = 'Assemble a new dispatch unit.';
         document.getElementById('membersSection').classList.add('hidden'); // Only manage members after creation or in edit mode
-        
-        document.getElementById('teamModal').classList.remove('hidden');
+
+        Dispatch.openDialog('teamModal');
     }
 
     function editTeam(id, name, members) {
@@ -162,37 +158,37 @@
         document.getElementById('teamName').value = name;
         document.getElementById('modalTitle').innerText = 'Manage Team: ' + name;
         document.getElementById('modalDesc').innerText = 'Update team name, members, and leader.';
-        
+
         // Populate members checklist
         const checklist = document.getElementById('techChecklist');
         checklist.innerHTML = allTechnicians.map(tech => {
             const memberRecord = members.find(m => m.id === tech.id);
             const isMember = !!memberRecord;
             const isLeader = memberRecord && memberRecord.pivot && memberRecord.pivot.is_leader;
-            
+
             return `
-                <div class="flex items-center justify-between p-3 bg-white/5 rounded-lg border border-white/5 hover:border-white/20 transition-colors">
+                <div class="flex items-center justify-between p-3 bg-surface-container-low rounded-lg border border-outline-variant hover:border-white/20 transition-colors">
                     <div class="flex items-center gap-3">
-                        <input type="checkbox" id="tech_mem_${tech.id}" class="rounded bg-black border-white/20 text-secondary focus:ring-secondary" ${isMember ? 'checked' : ''} onchange="toggleLeaderRadio(${tech.id})">
-                        <label for="tech_mem_${tech.id}" class="text-white text-sm cursor-pointer">${escapeHtml(tech.name)} (@${escapeHtml(tech.username)})</label>
+                        <input type="checkbox" id="tech_mem_${tech.id}" class="rounded bg-surface border-outline-variant text-secondary focus:ring-secondary" ${isMember ? 'checked' : ''} onchange="toggleLeaderRadio(${tech.id})">
+                        <label for="tech_mem_${tech.id}" class="text-on-surface text-sm cursor-pointer">${escapeHtml(tech.name)} (@${escapeHtml(tech.username)})</label>
                     </div>
                     <div class="flex items-center gap-2 ${isMember ? '' : 'opacity-30 pointer-events-none'}" id="leader_opt_${tech.id}">
-                        <input type="radio" name="leader_radio" id="tech_lead_${tech.id}" value="${tech.id}" class="text-pink-500 focus:ring-pink-500 bg-black border-white/20" ${isLeader ? 'checked' : ''}>
-                        <label for="tech_lead_${tech.id}" class="text-xs text-pink-400 font-bold uppercase tracking-wider cursor-pointer">Leader</label>
+                        <input type="radio" name="leader_radio" id="tech_lead_${tech.id}" value="${tech.id}" class="text-secondary focus:ring-pink-500 bg-black border-white/20" ${isLeader ? 'checked' : ''}>
+                        <label for="tech_lead_${tech.id}" class="text-xs text-on-surface-variant font-bold cursor-pointer">Leader</label>
                     </div>
                 </div>
             `;
         }).join('');
-        
+
         document.getElementById('membersSection').classList.remove('hidden');
-        document.getElementById('teamModal').classList.remove('hidden');
+        Dispatch.openDialog('teamModal');
     }
 
     function toggleLeaderRadio(techId) {
         const isChecked = document.getElementById(`tech_mem_${techId}`).checked;
         const leaderOpt = document.getElementById(`leader_opt_${techId}`);
         const leaderRadio = document.getElementById(`tech_lead_${techId}`);
-        
+
         if (isChecked) {
             leaderOpt.classList.remove('opacity-30', 'pointer-events-none');
         } else {
@@ -202,13 +198,13 @@
     }
 
     function closeModal() {
-        document.getElementById('teamModal').classList.add('hidden');
+        document.getElementById('teamModal').close();
     }
 
     async function saveTeam() {
         const name = document.getElementById('teamName').value.trim();
         if (!name) return alert('Team name is required');
-        
+
         const token = localStorage.getItem('api_token');
         const btn = document.getElementById('saveTeamBtn');
         const originalBtnText = btn.innerHTML;
@@ -217,7 +213,7 @@
 
         try {
             let teamId = currentEditTeamId;
-            
+
             // 1. Create or Update Team Name
             if (teamId) {
                 // Update
@@ -262,7 +258,7 @@
                     headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
                     body: JSON.stringify({ leader_id: leaderId, member_ids: memberIds })
                 });
-                
+
                 if (!syncRes.ok) {
                     const errData = await syncRes.json();
                     alert('Team saved, but failed to sync members: ' + (errData.message || 'Unknown error'));

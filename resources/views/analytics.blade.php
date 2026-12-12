@@ -1,74 +1,43 @@
-@extends('layouts.app')
+@extends('layouts.dispatch')
 
-@slot('title')
-    LogiFlow Dispatch | Analytics & Insights
-@endslot
+@section('title', 'Analytics')
+@section('admin-utilities', '1')
 
 @section('header-actions')
-<a href="/jobs/create" class="bg-secondary text-on-secondary px-6 py-2 rounded-lg flex items-center gap-2 font-semibold text-body-sm transition-all shadow-lg shadow-primary/20 hover:brightness-105 active:scale-95">
-    Create New Job
-</a>
+<a class="button primary" href="/jobs/create">+ New dispatch</a>
 @endsection
 
 @section('content')
-<!-- Page Header -->
-<div>
-    <h2 class="font-headline-lg text-headline-lg text-white mb-1">Analytics &amp; Insights</h2>
-    <p class="text-outline font-body-md">Analyze technician duty times, shift details, and working durations.</p>
-</div>
+@include('dispatch.heading', ['heading' => 'Analytics', 'description' => 'Review completed sessions and compare technician duty hours.'])
+<div class="message" id="load-error" hidden><span role="status">Could not load technician sessions.</span> <button class="button" type="button" onclick="loadAnalyticsData()">Retry</button></div>
 
-<!-- Stats Summary Bento -->
-<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-    <div class="glass-card p-6 rounded-2xl flex flex-col justify-between h-32 relative overflow-hidden group">
-        <div class="flex justify-between items-start">
-            <p class="font-label-caps text-label-caps text-outline uppercase text-[11px]">Total Tracked Hours</p>
-            <div class="p-2 bg-primary/10 rounded-lg">
-                <span class="material-symbols-outlined text-primary text-[20px]">timer</span>
-            </div>
-        </div>
-        <h3 id="statTotalHours" class="font-headline-xl text-[40px] leading-none text-white font-bold">0.0</h3>
-    </div>
-    <div class="glass-card p-6 rounded-2xl flex flex-col justify-between h-32 relative overflow-hidden group">
-        <div class="flex justify-between items-start">
-            <p class="font-label-caps text-label-caps text-outline uppercase text-[11px]">Average Session Duration</p>
-            <div class="p-2 bg-secondary-fixed-dim/10 rounded-lg">
-                <span class="material-symbols-outlined text-secondary-fixed-dim text-[20px]">avg_time</span>
-            </div>
-        </div>
-        <h3 id="statAvgDuration" class="font-headline-xl text-[40px] leading-none text-white font-bold">0.0 hrs</h3>
-    </div>
-    <div class="glass-card p-6 rounded-2xl flex flex-col justify-between h-32 relative overflow-hidden group">
-        <div class="flex justify-between items-start">
-            <p class="font-label-caps text-label-caps text-outline uppercase text-[11px]">Completed Sessions</p>
-            <div class="p-2 bg-green-400/10 rounded-lg">
-                <span class="material-symbols-outlined text-green-400 text-[20px]">check_circle</span>
-            </div>
-        </div>
-        <h3 id="statTotalSessions" class="font-headline-xl text-[40px] leading-none text-white font-bold">0</h3>
-    </div>
-</div>
+<div class="panel toolbar mb-4">@include('dispatch.search', ['label' => 'Search technician activity', 'placeholder' => 'Name or email…'])</div>
+<dl class="metrics panel metrics-three" aria-label="Summary">
+    <div><dt>Total duty hours</dt><dd id="statTotalHours">–</dd></div>
+    <div><dt>Average session</dt><dd id="statAvgDuration">–</dd></div>
+    <div><dt>Completed sessions</dt><dd id="statTotalSessions">–</dd></div>
+</dl>
 
-<!-- Main Section Split -->
-<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+<div class="analytics-layout">
     <!-- Sessions Table -->
-    <div class="lg:col-span-2 glass-card rounded-2xl overflow-hidden flex flex-col shadow-2xl">
-        <div class="px-6 py-5 border-b border-white/10 bg-white/5 flex items-center justify-between">
-            <h2 class="text-headline-md font-headline-md text-on-surface text-lg text-white">Technician Duty Hours</h2>
+    <div class="panel rounded-lg overflow-hidden flex flex-col">
+        <div class="section-heading">
+            <h2 class="text-headline-md text-on-surface text-lg">Technician sessions</h2>
         </div>
-        <div class="overflow-x-auto">
+        <div class="table-scroll admin-table-scroll" tabindex="0" role="region" aria-label="Table results">
             <table class="w-full text-left border-collapse">
                 <thead>
-                    <tr class="bg-white/5 border-b border-white/10">
-                        <th class="px-6 py-4 text-label-caps font-label-caps text-on-surface-variant uppercase tracking-wider">Technician</th>
-                        <th class="px-6 py-4 text-label-caps font-label-caps text-on-surface-variant uppercase tracking-wider">Shift Date</th>
-                        <th class="px-6 py-4 text-label-caps font-label-caps text-on-surface-variant uppercase tracking-wider">Clock In</th>
-                        <th class="px-6 py-4 text-label-caps font-label-caps text-on-surface-variant uppercase tracking-wider">Clock Out</th>
-                        <th class="px-6 py-4 text-label-caps font-label-caps text-on-surface-variant uppercase tracking-wider text-right">Duration</th>
+                    <tr class="bg-surface-container-low border-b border-outline-variant">
+                        <th scope="col" class="px-6 py-4 text-label-caps text-on-surface-variant">Technician</th>
+                        <th scope="col" class="px-6 py-4 text-label-caps text-on-surface-variant">Shift Date</th>
+                        <th scope="col" class="px-6 py-4 text-label-caps text-on-surface-variant">Clock In</th>
+                        <th scope="col" class="px-6 py-4 text-label-caps text-on-surface-variant">Clock Out</th>
+                        <th scope="col" class="px-6 py-4 text-label-caps text-on-surface-variant text-right">Duration</th>
                     </tr>
                 </thead>
-                <tbody id="analyticsTableBody" class="divide-y divide-white/5">
+                <tbody id="analyticsTableBody" class="divide-y divide-outline-variant">
                     <tr>
-                        <td colspan="5" class="px-6 py-8 text-center text-outline">Loading shift logs...</td>
+                        <td colspan="5" class="px-6 py-8 text-center text-outline">Loading shift logs…</td>
                     </tr>
                 </tbody>
             </table>
@@ -76,13 +45,13 @@
     </div>
 
     <!-- Productivity / Headcount stats -->
-    <div class="glass-card rounded-2xl p-6 flex flex-col shadow-2xl">
-        <h3 class="font-headline-sm text-headline-sm text-white mb-6 flex items-center gap-2 font-semibold">
-            <span class="material-symbols-outlined text-secondary">analytics</span>
-            Worked Hours by Tech
+    <div class="panel rounded-lg p-6 flex flex-col">
+        <h3 class="text-headline-sm text-on-surface mb-6 flex items-center gap-2 font-semibold">
+            <span aria-hidden="true" class="material-symbols-outlined text-secondary">analytics</span>
+            Hours by technician
         </h3>
         <div id="techLeaderboard" class="space-y-6">
-            <p class="text-sm text-outline text-center py-4">Loading stats...</p>
+            <p class="text-sm text-outline text-center py-4">Loading stats…</p>
         </div>
     </div>
 </div>
@@ -93,6 +62,8 @@
     let allLogs = [];
 
     async function loadAnalyticsData() {
+        const error = document.getElementById('load-error');
+        error.hidden = true;
         const token = localStorage.getItem('api_token');
         try {
             const response = await fetch('/api/v1/admin/logs/time-tracking', {
@@ -101,6 +72,7 @@
                     'Accept': 'application/json'
                 }
             });
+            if (!response.ok) throw new Error("List request failed");
             const logs = await response.json();
             if (response.ok) {
                 allLogs = logs;
@@ -108,6 +80,8 @@
             }
         } catch (err) {
             console.error('Error loading analytics logs:', err);
+            error.hidden = false;
+            document.getElementById('analyticsTableBody').innerHTML = Dispatch.rowMessage(5, 'Data unavailable.');
         }
     }
 
@@ -170,16 +144,16 @@
                 <tr class="hover:bg-white/[0.02] transition-colors group">
                     <td class="px-6 py-5">
                         <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-lg bg-white/5 flex items-center justify-center border border-white/5 font-bold text-primary group-hover:scale-105 transition-transform">
+                            <div class="w-10 h-10 rounded-lg bg-surface-container-low flex items-center justify-center border border-outline-variant font-bold text-primary group-hover:scale-105 transition-transform">
                                 ${initials}
                             </div>
-                            <span class="font-semibold text-white text-body-md">${escapeHtml(techName)}</span>
+                            <span class="font-semibold text-on-surface text-body-md">${escapeHtml(techName)}</span>
                         </div>
                     </td>
                     <td class="px-6 py-5 text-body-sm text-on-surface-variant">${logDate}</td>
-                    <td class="px-6 py-5 font-mono text-body-sm text-outline">${checkIn}</td>
-                    <td class="px-6 py-5 font-mono text-body-sm text-outline">${checkOut}</td>
-                    <td class="px-6 py-5 font-body-md font-bold text-right text-white">${hoursDisplay}</td>
+                    <td class="px-6 py-5 text-body-sm text-outline">${checkIn}</td>
+                    <td class="px-6 py-5 text-body-sm text-outline">${checkOut}</td>
+                    <td class="px-6 py-5 font-bold text-right text-on-surface">${hoursDisplay}</td>
                 </tr>
             `;
         }).join('');
@@ -198,11 +172,11 @@
             return `
                 <div class="space-y-2">
                     <div class="flex justify-between items-center text-body-sm">
-                        <span class="font-semibold text-white">${escapeHtml(t.name)}</span>
-                        <span class="font-bold text-secondary font-mono">${t.totalHours.toFixed(1)} hrs</span>
+                        <span class="font-semibold text-on-surface">${escapeHtml(t.name)}</span>
+                        <span class="font-bold text-secondary">${t.totalHours.toFixed(1)} hrs</span>
                     </div>
-                    <div class="w-full bg-white/5 h-2 rounded-full overflow-hidden">
-                        <div class="bg-secondary h-full rounded-full transition-all duration-500 shadow-[0_0_8px_rgba(0,219,231,0.5)]" style="width: ${percentage}%"></div>
+                    <div class="w-full bg-surface-container-low h-2 rounded-md overflow-hidden">
+                        <div class="bg-secondary h-full rounded-md duration-500" style="width: ${percentage}%"></div>
                     </div>
                 </div>
             `;

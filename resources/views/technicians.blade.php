@@ -1,91 +1,39 @@
-@extends('layouts.app')
+@extends('layouts.dispatch')
 
-@slot('title')
-    Technician Management - LogiFlow Dispatch
-@endslot
+@section('title', 'Technicians')
+@section('admin-utilities', '1')
 
 @section('header-actions')
-<button onclick="openModal()" class="bg-secondary text-on-secondary px-6 py-2 rounded-lg flex items-center gap-2 font-semibold text-body-sm transition-all shadow-lg shadow-primary/20 hover:brightness-105 active:scale-95">
-    <span class="material-symbols-outlined text-[20px]">person_add</span>
-    Register New Technician
-</button>
+<button type="button" class="button primary" onclick="openModal()">+ Register technician</button>
 @endsection
 
 @section('content')
-<div class="flex items-center justify-between">
-    <div>
-        <h2 class="font-headline-lg text-headline-lg text-white mb-1">Technician Management</h2>
-        <p class="text-outline font-body-md">Register new fleet members, review status, or reset credentials.</p>
-    </div>
-</div>
+@include('dispatch.heading', ['heading' => 'Technicians', 'description' => 'Manage technician accounts, duty status and credentials.'])
+<div class="message" id="load-error" hidden><span role="status">Could not load technicians.</span> <button class="button" type="button" onclick="loadTechnicians()">Retry</button></div>
 
-<!-- Stats Grid -->
-<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-    <div class="glass-card rounded-xl p-6 relative overflow-hidden group">
-        <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-            <span class="material-symbols-outlined text-6xl">groups</span>
-        </div>
-        <p class="text-label-caps font-label-caps text-on-surface-variant mb-4 uppercase tracking-widest text-[11px]">Total Technicians</p>
-        <div class="flex items-end gap-2">
-            <h3 id="totalTechsCount" class="text-headline-xl font-headline-xl text-on-surface text-white">0</h3>
-            <span class="text-body-sm text-on-surface-variant mb-2 font-medium">Headcount</span>
-        </div>
-        <div class="mt-4 h-1 w-full bg-white/5 rounded-full overflow-hidden">
-            <div class="h-full bg-secondary w-full"></div>
-        </div>
-    </div>
-    <div class="glass-card rounded-xl p-6 relative overflow-hidden group">
-        <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-            <span class="material-symbols-outlined text-6xl text-emerald-400">bolt</span>
-        </div>
-        <p class="text-label-caps font-label-caps text-on-surface-variant mb-4 uppercase tracking-widest text-[11px]">On-Duty (Active)</p>
-        <div class="flex items-end gap-2">
-            <h3 id="activeTechsCount" class="text-headline-xl font-headline-xl text-on-surface text-white">0</h3>
-            <span class="text-body-sm text-on-surface-variant mb-2 font-medium">Currently online</span>
-        </div>
-        <div class="mt-4 h-1 w-full bg-white/5 rounded-full overflow-hidden">
-            <div class="h-full bg-emerald-400 w-0"></div>
-        </div>
-    </div>
-    <div class="glass-card rounded-xl p-6 relative overflow-hidden group">
-        <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-            <span class="material-symbols-outlined text-6xl">cloud_off</span>
-        </div>
-        <p class="text-label-caps font-label-caps text-on-surface-variant mb-4 uppercase tracking-widest text-[11px]">Off-Duty (Offline)</p>
-        <div class="flex items-end gap-2">
-            <h3 id="offlineTechsCount" class="text-headline-xl font-headline-xl text-on-surface text-white">0</h3>
-            <span class="text-body-sm text-on-surface-variant mb-2 font-medium">Offline</span>
-        </div>
-        <div class="mt-4 h-1 w-full bg-white/5 rounded-full overflow-hidden">
-            <div class="h-full bg-white/20 w-full"></div>
-        </div>
-    </div>
-</div>
+<dl class="metrics panel metrics-three" aria-label="Summary">
+    <div><dt>Technicians</dt><dd id="totalTechsCount">–</dd></div>
+    <div><dt>On duty</dt><dd id="activeTechsCount">–</dd></div>
+    <div><dt>Off duty</dt><dd id="offlineTechsCount">–</dd></div>
+</dl>
 
 <!-- Technician Directory Table -->
-<div class="glass-card rounded-xl overflow-hidden shadow-2xl">
-    <div class="px-6 py-5 border-b border-white/10 flex items-center justify-between">
-        <h2 class="text-headline-md font-headline-md text-on-surface text-white">Technician Directory</h2>
-        <div class="flex items-center gap-2">
-            <button class="p-2 hover:bg-white/5 rounded-lg transition-colors">
-                <span class="material-symbols-outlined text-[20px] text-on-surface-variant">filter_list</span>
-            </button>
-        </div>
-    </div>
-    <div class="overflow-x-auto">
+<div class="panel rounded-lg overflow-hidden">
+    <div class="toolbar">@include('dispatch.search', ['label' => 'Search technicians', 'placeholder' => 'Name, email or username…'])</div>
+    <div class="table-scroll admin-table-scroll" tabindex="0" role="region" aria-label="Table results">
         <table class="w-full text-left border-collapse">
             <thead>
-                <tr class="bg-white/5 border-b border-white/10">
-                    <th class="px-6 py-4 text-label-caps font-label-caps text-on-surface-variant uppercase tracking-wider">Name</th>
-                    <th class="px-6 py-4 text-label-caps font-label-caps text-on-surface-variant uppercase tracking-wider">Email</th>
-                    <th class="px-6 py-4 text-label-caps font-label-caps text-on-surface-variant uppercase tracking-wider">Username</th>
-                    <th class="px-6 py-4 text-label-caps font-label-caps text-on-surface-variant uppercase tracking-wider">Live Status</th>
-                    <th class="px-6 py-4 text-label-caps font-label-caps text-on-surface-variant uppercase tracking-wider text-right">Actions</th>
+                <tr class="bg-surface-container-low border-b border-outline-variant">
+                    <th scope="col" class="px-6 py-4 text-label-caps text-on-surface-variant">Name</th>
+                    <th scope="col" class="px-6 py-4 text-label-caps text-on-surface-variant">Email</th>
+                    <th scope="col" class="px-6 py-4 text-label-caps text-on-surface-variant">Username</th>
+                    <th scope="col" class="px-6 py-4 text-label-caps text-on-surface-variant">Live Status</th>
+                    <th scope="col" class="px-6 py-4 text-label-caps text-on-surface-variant text-right">Actions</th>
                 </tr>
             </thead>
-            <tbody id="techsTableBody" class="divide-y divide-white/5">
+            <tbody id="techsTableBody" class="divide-y divide-outline-variant">
                 <tr>
-                    <td colspan="5" class="px-6 py-8 text-center text-outline">Loading technicians...</td>
+                    <td colspan="5" class="px-6 py-8 text-center text-outline">Loading technicians…</td>
                 </tr>
             </tbody>
         </table>
@@ -93,84 +41,89 @@
 </div>
 
 <!-- Registration Modal Overlay -->
-<div class="fixed inset-0 z-[100] hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-6" id="registrationModal">
+<dialog id="registrationModal" class="admin-dialog" aria-labelledby="formTitle">
     <!-- Form View -->
-    <div class="glass-modal w-full max-w-lg rounded-xl shadow-2xl overflow-hidden" id="formView">
-        <div class="px-8 py-5 border-b border-white/10 flex justify-between items-center bg-white/5">
+    <div class="dialog-content w-full max-w-lg rounded-lg overflow-hidden" id="formView">
+        <div class="dialog-heading border-b border-outline-variant flex justify-between items-center bg-surface-container-low">
             <div>
-                <h2 class="font-headline-sm text-headline-sm font-bold text-on-surface text-white">Register New Technician</h2>
-                <p class="text-body-sm text-on-surface-variant">Initialize a new employee profile in the dispatch network.</p>
+                <h2 id="formTitle" class="text-headline-sm font-bold text-on-surface">Register New Technician</h2>
+                <p class="text-body-sm text-on-surface-variant">Set up a technician account and generate temporary credentials.</p>
             </div>
-            <button class="p-2 hover:bg-white/10 rounded-full text-white transition-colors" onclick="closeModal()">
-                <span class="material-symbols-outlined">close</span>
+            <button class="p-2 hover:bg-white/10 rounded-md text-on-surface transition-colors" onclick="closeModal()" aria-label="Close">
+                <span aria-hidden="true" class="material-symbols-outlined">close</span>
             </button>
         </div>
-        <form class="p-8 space-y-6" id="techForm" onsubmit="handleRegistration(event)">
+        <form class="dialog-body space-y-4" id="techForm" onsubmit="handleRegistration(event)">
             <div class="space-y-2">
-                <label class="font-label-caps text-label-caps text-on-surface-variant block">FULL NAME</label>
-                <input class="w-full bg-[#1A1B3A] border border-white/10 rounded-lg px-4 py-3 text-white focus:ring-2 focus:ring-secondary focus:border-transparent outline-none" id="fullName" placeholder="e.g. Michael Finn" required type="text" />
+                <label class="text-label-caps text-on-surface-variant block" for="fullName">Full name</label>
+                <input name="fullName" class="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 text-on-surface focus:ring-2 focus:ring-secondary focus:border-transparent outline-none" id="fullName" placeholder="e.g. Michael Finn" required type="text" />
             </div>
             <div class="space-y-2">
-                <label class="font-label-caps text-label-caps text-on-surface-variant block">USERNAME</label>
-                <input class="w-full bg-[#1A1B3A] border border-white/10 rounded-lg px-4 py-3 text-white focus:ring-2 focus:ring-secondary focus:border-transparent outline-none" id="usernameInput" placeholder="e.g. m_finn" required type="text" />
+                <label class="text-label-caps text-on-surface-variant block" for="usernameInput">Username</label>
+                <input name="usernameInput" class="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 text-on-surface focus:ring-2 focus:ring-secondary focus:border-transparent outline-none" id="usernameInput" placeholder="e.g. m_finn" required type="text" />
             </div>
             <div class="space-y-2">
-                <label class="font-label-caps text-label-caps text-on-surface-variant block">EMAIL ADDRESS</label>
-                <input class="w-full bg-[#1A1B3A] border border-white/10 rounded-lg px-4 py-3 text-white focus:ring-2 focus:ring-secondary focus:border-transparent outline-none" id="email" placeholder="m.finn@logiflow.com" required type="email" />
+                <label class="text-label-caps text-on-surface-variant block" for="email">Email address</label>
+                <input name="email" class="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 text-on-surface focus:ring-2 focus:ring-secondary focus:border-transparent outline-none" id="email" placeholder="m.finn@logiflow.com" required type="email" />
             </div>
-            <div class="pt-6 border-t border-white/10 flex justify-end gap-4">
+            <div class="pt-6 border-t border-outline-variant flex justify-end gap-4">
                 <button class="px-4 py-2.5 font-bold text-on-surface-variant hover:bg-white/5 rounded-lg transition-colors" onclick="closeModal()" type="button">Cancel</button>
-                <button class="px-6 py-2.5 bg-secondary text-on-secondary font-bold rounded-lg shadow-lg shadow-secondary/20 hover:brightness-105 active:scale-95 transition-all" type="submit">Create Profile</button>
+                <button class="px-6 py-2.5 bg-secondary text-on-secondary font-bold rounded-lg hover:brightness-105 active:scale-95" type="submit">Create Profile</button>
             </div>
         </form>
     </div>
 
     <!-- Success View (Hidden initially) -->
-    <div class="hidden glass-modal w-full max-w-lg rounded-xl shadow-2xl overflow-hidden" id="successView">
-        <div class="p-8 text-center bg-emerald-950/20 border-b border-white/10">
-            <div class="w-16 h-16 bg-emerald-500/10 text-emerald-400 rounded-full flex items-center justify-center mx-auto mb-4 border-2 border-emerald-500/30 shadow-lg">
-                <span class="material-symbols-outlined text-[32px]">check_circle</span>
+    <div class="hidden dialog-content w-full max-w-lg rounded-lg overflow-hidden" id="successView">
+        <div class="p-8 text-center bg-emerald-950/20 border-b border-outline-variant">
+            <div class="w-16 h-16 bg-emerald-500/10 text-emerald-800 rounded-md flex items-center justify-center mx-auto mb-4 border-2 border-emerald-500/30">
+                <span aria-hidden="true" class="material-symbols-outlined text-[32px]">check_circle</span>
             </div>
-            <h2 class="font-headline-md text-headline-md font-bold text-white" id="successTitle">Registration Successful</h2>
-            <p class="text-body-md text-on-surface-variant mt-2">Account details for <span class="font-bold text-white" id="displayTechName">Michael Finn</span></p>
+            <h2 class="text-headline-md font-bold text-on-surface" id="successTitle" tabindex="-1">Registration Successful</h2>
+            <p class="text-body-md text-on-surface-variant mt-2">Account details for <span class="font-bold text-on-surface" id="displayTechName">Michael Finn</span></p>
         </div>
-        <div class="p-8 space-y-6">
+        <div class="dialog-body space-y-4">
             <div class="grid grid-cols-2 gap-4">
-                <div class="p-4 bg-white/5 rounded-xl border border-white/5">
-                    <p class="text-label-caps font-label-caps text-on-surface-variant mb-1">USERNAME</p>
-                    <p class="font-label-caps text-secondary text-base" id="genUsername">@m_finn</p>
+                <div class="p-4 bg-surface-container-low rounded-lg border border-outline-variant">
+                    <p class="text-label-caps text-on-surface-variant mb-1">USERNAME</p>
+                    <p class="text-secondary text-base" id="genUsername">@m_finn</p>
                 </div>
-                <div class="p-4 bg-white/5 rounded-xl border border-white/5">
-                    <p class="text-label-caps font-label-caps text-on-surface-variant mb-1">PASSWORD</p>
-                    <p class="font-label-caps text-white text-base tracking-wider" id="genPassword">LF-772-XT9</p>
+                <div class="p-4 bg-surface-container-low rounded-lg border border-outline-variant">
+                    <p class="text-label-caps text-on-surface-variant mb-1">PASSWORD</p>
+                    <p class="text-on-surface text-base" id="genPassword">LF-772-XT9</p>
                 </div>
             </div>
             <div class="space-y-2">
-                <label class="font-label-caps text-label-caps text-on-surface-variant block">INVITATION TEMPLATE</label>
-                <div class="p-4 bg-black/40 border border-white/5 rounded-lg text-body-sm text-on-surface-variant italic leading-relaxed" id="invitationTemplateText">
+                <label class="text-label-caps text-on-surface-variant block">INVITATION TEMPLATE</label>
+                <div class="p-4 bg-surface-container-low border border-outline-variant rounded-lg text-body-sm text-on-surface-variant italic leading-relaxed" id="invitationTemplateText">
                 </div>
             </div>
-            <button class="w-full py-3 bg-white/5 border border-white/10 rounded-lg text-white font-bold hover:bg-white/10 transition-colors" onclick="closeModal()">Done, Return to List</button>
+            <button class="w-full py-3 bg-surface-container-low border border-outline-variant rounded-lg text-on-surface font-bold hover:bg-white/10 transition-colors" onclick="closeModal()">Done</button>
         </div>
     </div>
-</div>
+</dialog>
 @endsection
 
 @section('scripts')
 <script>
     function openModal() {
-        document.getElementById('registrationModal').classList.remove('hidden');
         document.getElementById('formView').classList.remove('hidden');
         document.getElementById('successView').classList.add('hidden');
+        const modal = document.getElementById('registrationModal');
+        modal.setAttribute('aria-labelledby', 'formTitle');
+        Dispatch.openDialog('registrationModal');
+        document.getElementById('fullName').focus();
     }
 
     function closeModal() {
-        document.getElementById('registrationModal').classList.add('hidden');
+        document.getElementById('registrationModal').close();
         document.getElementById('techForm').reset();
         loadTechnicians(); // Refresh list on modal close
     }
 
     async function loadTechnicians() {
+        const error = document.getElementById('load-error');
+        error.hidden = true;
         const token = localStorage.getItem('api_token');
         try {
             const response = await fetch('/api/v1/admin/users/technicians', {
@@ -179,12 +132,15 @@
                     'Accept': 'application/json'
                 }
             });
+            if (!response.ok) throw new Error("List request failed");
             const techs = await response.json();
             if (response.ok) {
                 renderTechs(techs);
             }
         } catch (err) {
             console.error('Error loading technicians:', err);
+            error.hidden = false;
+            document.getElementById('techsTableBody').innerHTML = Dispatch.rowMessage(5, 'Data unavailable.');
         }
     }
 
@@ -203,8 +159,8 @@
 
         tbody.innerHTML = techs.map(tech => {
             const statusBadge = tech.currentStatus === 'on_duty'
-                ? `<span class="inline-flex items-center px-3 py-1 bg-emerald-500/10 text-emerald-400 rounded-full text-[11px] font-bold uppercase tracking-wider border border-emerald-500/20"><span class="status-dot bg-emerald-400 animate-pulse"></span>On Duty</span>`
-                : `<span class="inline-flex items-center px-3 py-1 bg-white/5 text-on-surface-variant rounded-full text-[11px] font-bold uppercase tracking-wider border border-white/10"><span class="status-dot bg-gray-400"></span>Off Duty</span>`;
+                ? `<span class="inline-flex items-center px-3 py-1 bg-emerald-500/10 text-emerald-800 rounded-md text-[11px] font-bold border border-emerald-500/20"><span class="status-dot bg-emerald-400"></span>On duty</span>`
+                : `<span class="inline-flex items-center px-3 py-1 bg-surface-container-low text-on-surface-variant rounded-md text-[11px] font-bold border border-outline-variant"><span class="status-dot bg-gray-400"></span>Off duty</span>`;
 
             const initials = tech.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
 
@@ -212,17 +168,17 @@
                 <tr class="hover:bg-white/[0.02] transition-colors group">
                     <td class="px-6 py-5">
                         <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-lg bg-white/5 flex items-center justify-center border border-white/5 font-bold text-primary group-hover:scale-105 transition-transform">
+                            <div class="w-10 h-10 rounded-lg bg-surface-container-low flex items-center justify-center border border-outline-variant font-bold text-primary group-hover:scale-105 transition-transform">
                                 ${initials}
                             </div>
-                            <span class="font-semibold text-white text-body-md">${escapeHtml(tech.name)}</span>
+                            <span class="font-semibold text-on-surface text-body-md">${escapeHtml(tech.name)}</span>
                         </div>
                     </td>
                     <td class="px-6 py-5 text-body-sm text-on-surface-variant">${escapeHtml(tech.email)}</td>
-                    <td class="px-6 py-5 text-body-sm font-mono text-secondary">@${escapeHtml(tech.username)}</td>
+                    <td class="px-6 py-5 text-body-sm text-secondary">@${escapeHtml(tech.username)}</td>
                     <td class="px-6 py-5">${statusBadge}</td>
                     <td class="px-6 py-5 text-right">
-                        <button onclick="handlePasswordReset(${tech.id}, '${escapeHtml(tech.name)}')" class="px-3 py-1.5 border border-white/10 hover:border-secondary hover:text-secondary rounded-lg font-semibold text-xs transition-colors text-white">
+                        <button onclick="handlePasswordReset(${tech.id}, ${escapeHtml(JSON.stringify(tech.name))})" class="px-3 py-1.5 border border-outline-variant hover:border-secondary hover:text-secondary rounded-lg font-semibold text-xs transition-colors text-on-surface">
                             Reset Password
                         </button>
                     </td>
@@ -255,9 +211,11 @@
                 document.getElementById('invitationTemplateText').innerText = template;
 
                 // Show Success View Modal
-                document.getElementById('registrationModal').classList.remove('hidden');
                 document.getElementById('formView').classList.add('hidden');
                 document.getElementById('successView').classList.remove('hidden');
+                document.getElementById('registrationModal').setAttribute('aria-labelledby', 'successTitle');
+                Dispatch.openDialog('registrationModal');
+                document.getElementById('successTitle').focus();
             } else {
                 alert(data.message || 'Failed to reset password.');
             }
@@ -271,7 +229,7 @@
         event.preventDefault();
         const token = localStorage.getItem('api_token');
         const submitBtn = event.target.querySelector('button[type="submit"]');
-        submitBtn.innerHTML = '<span class="material-symbols-outlined animate-spin text-sm">sync</span> Registering...';
+        submitBtn.innerHTML = '<span aria-hidden="true" class="material-symbols-outlined animate-spin text-sm">sync</span> Registering...';
         submitBtn.disabled = true;
 
         const name = document.getElementById('fullName').value;
@@ -303,6 +261,9 @@
                 // Toggle views in modal
                 document.getElementById('formView').classList.add('hidden');
                 document.getElementById('successView').classList.remove('hidden');
+                document.getElementById('registrationModal').setAttribute('aria-labelledby', 'successTitle');
+                Dispatch.openDialog('registrationModal');
+                document.getElementById('successTitle').focus();
             } else {
                 alert(data.message || 'Registration failed.');
             }

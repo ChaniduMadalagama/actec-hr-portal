@@ -4,6 +4,7 @@ import '../services/api_service.dart';
 import '../models/job.dart';
 import '../models/user.dart';
 import '../core/theme.dart';
+import '../core/dispatch_widgets.dart';
 import '../core/navigation_helper.dart';
 import 'job_details_screen.dart';
 
@@ -174,7 +175,7 @@ class _DashboardTabState extends State<DashboardTab> {
             return AlertDialog(
               backgroundColor: AppTheme.surface,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppTheme.radius),
                 side: BorderSide(
                   color: AppTheme.secondaryAccent.withValues(alpha: 0.3),
                 ),
@@ -365,132 +366,46 @@ class _DashboardTabState extends State<DashboardTab> {
       backgroundColor: AppTheme.surface,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(20.0),
+        padding: const EdgeInsets.fromLTRB(
+          AppTheme.gutter,
+          0,
+          AppTheme.gutter,
+          24,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Technician Greeting & Duty Header
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'FIELD DISPATCH TERMINAL',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.5,
-                        color: AppTheme.textOutline,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _user?.name ?? 'Technician',
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: (_user?.currentStatus == 'on_duty')
-                        ? Colors.green.withValues(alpha: 0.15)
-                        : Colors.grey.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: (_user?.currentStatus == 'on_duty')
-                          ? Colors.green
-                          : Colors.grey,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: (_user?.currentStatus == 'on_duty')
-                              ? Colors.green
-                              : Colors.grey,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        (_user?.currentStatus == 'on_duty')
-                            ? 'ON DUTY'
-                            : 'OFF DUTY',
-                        style: TextStyle(
-                          color: (_user?.currentStatus == 'on_duty')
-                              ? Colors.green
-                              : Colors.grey,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+            DispatchHeading('Today', subtitle: _user?.name ?? 'Technician'),
+            DispatchStatus(
+              _user?.currentStatus == 'on_duty' ? 'On duty' : 'Off duty',
+              color: _user?.currentStatus == 'on_duty'
+                  ? AppTheme.secondaryAccent
+                  : null,
             ),
-            const SizedBox(height: 20),
-
-            // OT & Shift Metrics Bar
+            const SizedBox(height: 16),
+            const Divider(),
+            const SizedBox(height: 12),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: _buildMetricCard(
-                    'TOTAL OT TODAY',
-                    '${_totalOtToday.toStringAsFixed(1)} hrs',
-                    Icons.more_time,
-                    AppTheme.secondaryAccent,
-                    isAccent: true,
+                  child: _buildMetric(
+                    'Regular hours',
+                    _totalRegToday.toStringAsFixed(1),
                   ),
                 ),
-                const SizedBox(width: 12),
                 Expanded(
-                  child: _buildMetricCard(
-                    'REGULAR HOURS',
-                    '${_totalRegToday.toStringAsFixed(1)} hrs',
-                    Icons.schedule,
-                    Colors.white70,
+                  child: _buildMetric(
+                    'Overtime',
+                    _totalOtToday.toStringAsFixed(1),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildMetricCard(
-                    'ASSIGNED',
-                    '${_jobs.length}',
-                    Icons.assignment_turned_in_outlined,
-                    Colors.blueAccent,
-                  ),
-                ),
+                Expanded(child: _buildMetric('Assigned', '${_jobs.length}')),
               ],
-            ),
-            const SizedBox(height: 24),
-
-            // Primary Hero Action Terminal Card
-            const Text(
-              'ACTIVE DISPATCH CONTROL',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.5,
-                color: AppTheme.textOutline,
-              ),
             ),
             const SizedBox(height: 12),
-
+            const Divider(),
+            DispatchHeading(_activeJob == null ? 'Next job' : 'Current job'),
             if (targetJob != null)
               _buildHeroJobCard(targetJob)
             else
@@ -498,34 +413,17 @@ class _DashboardTabState extends State<DashboardTab> {
 
             const SizedBox(height: 24),
 
-            // Assigned Jobs Queue Overview
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              spacing: 16,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Text(
-                  'ASSIGNED JOBS QUEUE',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1.5,
-                    color: AppTheme.textOutline,
-                  ),
-                ),
-                GestureDetector(
-                  onTap: widget.onNavigateToJobs,
-                  child: const Text(
-                    'View All',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.secondaryAccent,
-                    ),
-                  ),
+                const DispatchHeading('Assigned jobs'),
+                TextButton(
+                  onPressed: widget.onNavigateToJobs,
+                  child: const Text('View all'),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-
             if (_jobs.isEmpty)
               const Text(
                 'No assigned jobs found.',
@@ -539,52 +437,19 @@ class _DashboardTabState extends State<DashboardTab> {
     );
   }
 
-  Widget _buildMetricCard(
-    String title,
-    String value,
-    IconData icon,
-    Color color, {
-    bool isAccent = false,
-  }) {
-    return FCard.raw(
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: isAccent
-            ? BoxDecoration(
-                color: AppTheme.secondary.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: AppTheme.secondaryAccent.withValues(alpha: 0.4),
-                ),
-              )
-            : null,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: color, size: 18),
-            const SizedBox(height: 8),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: isAccent ? AppTheme.secondaryAccent : Colors.white,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.textOutline,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+  Widget _buildMetric(String label, String value) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(value, style: theme.textTheme.headlineSmall),
+        Text(
+          label,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
-      ),
+      ],
     );
   }
 
@@ -594,62 +459,22 @@ class _DashboardTabState extends State<DashboardTab> {
     final bool inRoute = status == 'in-route';
     final bool isPending = status == 'pending';
 
-    final statusColor = inProgress
-        ? Colors.green
-        : inRoute
-        ? Colors.orange
-        : Colors.blue;
-
-    final statusLabel = inProgress
-        ? 'LOGGED IN (IN PROGRESS)'
-        : inRoute
-        ? 'EN ROUTE'
-        : 'PENDING DISPATCH';
-
-    return FCard.raw(
-      child: Container(
+    return Material(
+      color: AppTheme.surface,
+      borderRadius: BorderRadius.circular(AppTheme.radius),
+      child: Padding(
         padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: statusColor.withValues(alpha: 0.4),
-            width: 1.5,
-          ),
-        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              spacing: 16,
+              runSpacing: 8,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: statusColor.withValues(alpha: 0.4),
-                    ),
-                  ),
-                  child: Text(
-                    statusLabel,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: statusColor,
-                    ),
-                  ),
-                ),
+                DispatchJobStatus(status),
                 Text(
-                  '#JOB-${job.id}',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.secondaryAccent,
-                  ),
+                  'Job #${job.id}',
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
               ],
             ),
@@ -687,7 +512,7 @@ class _DashboardTabState extends State<DashboardTab> {
               ],
             ),
             const SizedBox(height: 16),
-            const Divider(color: Colors.white10),
+            const Divider(color: AppTheme.divider),
             const SizedBox(height: 12),
 
             // Job Control Actions Hub
@@ -703,10 +528,9 @@ class _DashboardTabState extends State<DashboardTab> {
             else if (isPending) ...[
               SizedBox(
                 width: double.infinity,
-                child: FButton(
-                  prefix: const Icon(Icons.directions_car, size: 18),
-                  onPress: () => _handleStartRoute(job),
-                  child: const Text('Start Route Navigation'),
+                child: DispatchButton(
+                  label: 'Start route',
+                  onPressed: () => _handleStartRoute(job),
                 ),
               ),
             ] else if (inRoute) ...[
@@ -714,10 +538,9 @@ class _DashboardTabState extends State<DashboardTab> {
                 children: [
                   SizedBox(
                     width: double.infinity,
-                    child: FButton(
-                      prefix: const Icon(Icons.login, size: 18),
-                      onPress: () => _handleCheckIn(job),
-                      child: const Text('Check In (Log Into Job)'),
+                    child: DispatchButton(
+                      label: 'Check in',
+                      onPressed: () => _handleCheckIn(job),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -742,11 +565,9 @@ class _DashboardTabState extends State<DashboardTab> {
                 children: [
                   SizedBox(
                     width: double.infinity,
-                    child: FButton(
-                      variant: FButtonVariant.destructive,
-                      prefix: const Icon(Icons.logout, size: 18),
-                      onPress: () => _handleCheckOut(job),
-                      child: const Text('Check Out (Log Out & Save OT)'),
+                    child: DispatchButton(
+                      label: 'Check out',
+                      onPressed: () => _handleCheckOut(job),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -762,7 +583,7 @@ class _DashboardTabState extends State<DashboardTab> {
                         );
                         _loadData();
                       },
-                      child: const Text('Open Job Terminal Details'),
+                      child: const Text('Job details'),
                     ),
                   ),
                 ],
@@ -784,8 +605,8 @@ class _DashboardTabState extends State<DashboardTab> {
           ).push(MaterialPageRoute(builder: (_) => JobDetailsScreen(job: job)));
           _loadData();
         },
-        borderRadius: BorderRadius.circular(12),
-        child: FCard.raw(
+        borderRadius: BorderRadius.circular(AppTheme.radius),
+        child: DispatchRecord(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
@@ -841,11 +662,11 @@ class _DashboardTabState extends State<DashboardTab> {
             const Icon(
               Icons.check_circle_outline,
               color: AppTheme.secondaryAccent,
-              size: 48,
+              size: 28,
             ),
             const SizedBox(height: 12),
             const Text(
-              'No Active Shifts',
+              'No active job',
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 18,
@@ -862,7 +683,7 @@ class _DashboardTabState extends State<DashboardTab> {
             FButton(
               variant: FButtonVariant.outline,
               onPress: widget.onNavigateToJobs,
-              child: const Text('Browse Assigned Jobs'),
+              child: const Text('Browse jobs'),
             ),
           ],
         ),

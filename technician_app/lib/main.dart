@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:forui/forui.dart';
 import 'screens/splash_screen.dart';
+import 'core/theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,7 +17,7 @@ class TechnicianApp extends StatelessWidget {
     return MaterialApp(
       title: 'LogiFlow Dispatch',
       debugShowCheckedModeBanner: false,
-      theme: theme.toApproximateMaterialTheme(),
+      theme: AppTheme.darkTheme,
       builder: (context, child) => FTheme(
         data: theme,
         child: FToaster(child: FTooltipGroup(child: child!)),

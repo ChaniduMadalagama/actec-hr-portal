@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:forui/forui.dart';
 import 'package:geolocator/geolocator.dart';
 import '../core/theme.dart';
 import '../models/user.dart';
@@ -48,11 +47,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           ];
         } else {
           _tabs = [
-            DashboardTab(onNavigateToJobs: () {
-              setState(() {
-                _currentIndex = 1;
-              });
-            }),
+            DashboardTab(
+              onNavigateToJobs: () {
+                setState(() {
+                  _currentIndex = 1;
+                });
+              },
+            ),
             const JobsTab(),
             const TimeLogsScreen(),
             const MoreTab(),
@@ -69,7 +70,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   void _startLocationUpdates() {
     _locationTimer = Timer.periodic(const Duration(minutes: 1), (timer) async {
       try {
-        final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high));
+        final pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+          ),
+        );
         await ApiService.updateLocation(pos.latitude, pos.longitude);
       } catch (e) {
         print('Location tracking error: $e');
@@ -83,70 +88,48 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     super.dispose();
   }
 
-
-
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const FScaffold(
-        child: Center(child: CircularProgressIndicator(color: AppTheme.secondaryAccent)),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-
     final isAdmin = _user?.role == 'admin';
-
     return Scaffold(
-      body: FScaffold(
-        footer: FBottomNavigationBar(
-          index: _currentIndex,
-          onChange: (index) {
-            setState(() {
-              _currentIndex = index;
-            });
-          },
-          children: isAdmin
-              ? const [
-                  FBottomNavigationBarItem(
-                    icon: Icon(Icons.dashboard),
-                    label: Text('Overview'),
-                  ),
-                  FBottomNavigationBarItem(
-                    icon: Icon(Icons.history_toggle_off),
-                    label: Text('Time & OT'),
-                  ),
-                  FBottomNavigationBarItem(
-                    icon: Icon(Icons.event_available),
-                    label: Text('Leaves'),
-                  ),
-                  FBottomNavigationBarItem(
-                    icon: Icon(Icons.more_horiz),
-                    label: Text('More'),
-                  ),
-                ]
-              : const [
-                  FBottomNavigationBarItem(
-                    icon: Icon(Icons.dashboard),
-                    label: Text('Dashboard'),
-                  ),
-                  FBottomNavigationBarItem(
-                    icon: Icon(Icons.assignment),
-                    label: Text('Jobs'),
-                  ),
-                  FBottomNavigationBarItem(
-                    icon: Icon(Icons.access_time_filled),
-                    label: Text('Time & OT'),
-                  ),
-                  FBottomNavigationBarItem(
-                    icon: Icon(Icons.more_horiz),
-                    label: Text('More'),
-                  ),
-                ],
-        ),
-        child: SafeArea(
-          bottom: false,
-          child: IndexedStack(
-            index: _currentIndex,
-            children: _tabs,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _currentIndex,
+        onDestinationSelected: (index) => setState(() => _currentIndex = index),
+        destinations: [
+          NavigationDestination(
+            icon: const Icon(Icons.space_dashboard_outlined),
+            selectedIcon: const Icon(Icons.space_dashboard),
+            label: isAdmin ? 'Overview' : 'Today',
+          ),
+          if (!isAdmin)
+            const NavigationDestination(
+              icon: Icon(Icons.assignment_outlined),
+              label: 'Jobs',
+            ),
+          const NavigationDestination(
+            icon: Icon(Icons.schedule_outlined),
+            label: 'Hours',
+          ),
+          if (isAdmin)
+            const NavigationDestination(
+              icon: Icon(Icons.event_available_outlined),
+              label: 'Leave',
+            ),
+          const NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            label: 'Account',
+          ),
+        ],
+      ),
+      body: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppTheme.contentWidth),
+            child: IndexedStack(index: _currentIndex, children: _tabs),
           ),
         ),
       ),

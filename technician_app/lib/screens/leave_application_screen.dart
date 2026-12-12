@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../core/theme.dart';
+import '../core/dispatch_widgets.dart';
 
 class LeaveApplicationScreen extends StatefulWidget {
   const LeaveApplicationScreen({super.key});
@@ -132,168 +133,139 @@ class _LeaveApplicationScreenState extends State<LeaveApplicationScreen> {
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
-        title: const Text('Leave Application'),
+        title: const Text('Request leave'),
         backgroundColor: AppTheme.surface,
         elevation: 0,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
+      body: DispatchScroll(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: AppTheme.surface.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.white10),
-              ),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'APPLY FOR LEAVE',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.textOutline,
-                        letterSpacing: 1.2,
+            Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  DropdownButtonFormField<String>(
+                    value: _leaveType,
+                    dropdownColor: AppTheme.surface,
+                    decoration: InputDecoration(
+                      labelText: 'Leave Type',
+                      filled: true,
+                      fillColor: Colors.black26,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(AppTheme.radius),
+                        borderSide: BorderSide.none,
                       ),
                     ),
-                    const SizedBox(height: 20),
-                    DropdownButtonFormField<String>(
-                      value: _leaveType,
-                      dropdownColor: AppTheme.surface,
-                      decoration: InputDecoration(
-                        labelText: 'Leave Type',
-                        filled: true,
-                        fillColor: Colors.black26,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
-                        ),
+                    style: const TextStyle(color: Colors.white),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'annual',
+                        child: Text('Annual Leave'),
                       ),
-                      style: const TextStyle(color: Colors.white),
-                      items: const [
-                        DropdownMenuItem(
-                          value: 'annual',
-                          child: Text('Annual Leave'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'casual',
-                          child: Text('Casual Leave'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'medical',
-                          child: Text('Medical Leave'),
-                        ),
-                      ],
-                      onChanged: (val) => setState(() => _leaveType = val!),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: () => _selectDate(context, true),
-                            icon: const Icon(Icons.calendar_today, size: 16),
-                            label: Text(
-                              _startDate == null
-                                  ? 'Start Date'
-                                  : _startDate!.toLocal().toString().split(
-                                      ' ',
-                                    )[0],
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.black26,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                      DropdownMenuItem(
+                        value: 'casual',
+                        child: Text('Casual Leave'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'medical',
+                        child: Text('Medical Leave'),
+                      ),
+                    ],
+                    onChanged: (val) => setState(() => _leaveType = val!),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () => _selectDate(context, true),
+                          icon: const Icon(Icons.calendar_today, size: 16),
+                          label: Text(
+                            _startDate == null
+                                ? 'Start Date'
+                                : _startDate!.toLocal().toString().split(
+                                    ' ',
+                                  )[0],
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.black26,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                AppTheme.radius,
                               ),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: () => _selectDate(context, false),
-                            icon: const Icon(Icons.calendar_today, size: 16),
-                            label: Text(
-                              _endDate == null
-                                  ? 'End Date'
-                                  : _endDate!.toLocal().toString().split(
-                                      ' ',
-                                    )[0],
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.black26,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () => _selectDate(context, false),
+                          icon: const Icon(Icons.calendar_today, size: 16),
+                          label: Text(
+                            _endDate == null
+                                ? 'End Date'
+                                : _endDate!.toLocal().toString().split(' ')[0],
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.black26,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                AppTheme.radius,
                               ),
                             ),
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _reasonController,
-                      maxLines: 3,
-                      style: const TextStyle(color: Colors.white),
-                      decoration: InputDecoration(
-                        labelText: 'Reason (Optional)',
-                        filled: true,
-                        fillColor: Colors.black26,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
-                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _reasonController,
+                    maxLines: 3,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      labelText: 'Reason (Optional)',
+                      filled: true,
+                      fillColor: Colors.black26,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(AppTheme.radius),
+                        borderSide: BorderSide.none,
                       ),
                     ),
-                    const SizedBox(height: 24),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 50,
-                      child: ElevatedButton(
-                        onPressed: _isLoading ? null : _submitLeave,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primary,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                  ),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: ElevatedButton(
+                      onPressed: _isLoading ? null : _submitLeave,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.primary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppTheme.radius),
                         ),
-                        child: _isLoading
-                            ? const CircularProgressIndicator(
-                                color: Colors.white,
-                              )
-                            : const Text(
-                                'Submit Application',
-                                style: TextStyle(fontWeight: FontWeight.bold),
-                              ),
                       ),
+                      child: _isLoading
+                          ? const CircularProgressIndicator(color: Colors.white)
+                          : const Text(
+                              'Submit request',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 32),
-            const Text(
-              'MY RECENT LEAVES',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.textOutline,
-                letterSpacing: 1.2,
-              ),
-            ),
-            const SizedBox(height: 12),
+            const DispatchHeading('Recent requests'),
             if (_myLeaves.isEmpty)
               const Text(
                 'No leave applications found.',
-                style: TextStyle(color: Colors.white54),
+                style: TextStyle(color: AppTheme.textOutline),
               ),
             for (var leave in _myLeaves)
               Container(
@@ -301,8 +273,8 @@ class _LeaveApplicationScreenState extends State<LeaveApplicationScreen> {
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: AppTheme.surface.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.white10),
+                  borderRadius: BorderRadius.circular(AppTheme.radius),
+                  border: Border.all(color: AppTheme.divider),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

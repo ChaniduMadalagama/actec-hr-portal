@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:forui/forui.dart';
 import '../core/theme.dart';
+import '../core/dispatch_widgets.dart';
 import '../services/api_service.dart';
 
 class TimeLogsScreen extends StatefulWidget {
@@ -42,15 +42,33 @@ class _TimeLogsScreenState extends State<TimeLogsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: AppTheme.gutter),
+          child: DispatchHeading('Hours'),
+        ),
+        Expanded(child: _buildLogs()),
+      ],
+    );
+  }
+
+  Widget _buildLogs() {
     if (_isLoading) {
-      return const Center(child: CircularProgressIndicator(color: AppTheme.secondaryAccent));
+      return const Center(
+        child: CircularProgressIndicator(color: AppTheme.secondaryAccent),
+      );
     }
 
     if (_logs.isEmpty) {
-      return const Center(
-        child: Text(
-          'No time logs found.',
-          style: TextStyle(color: AppTheme.textOutline),
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('No time logs yet.'),
+            TextButton(onPressed: _fetchLogs, child: const Text('Refresh')),
+          ],
         ),
       );
     }
@@ -64,20 +82,27 @@ class _TimeLogsScreenState extends State<TimeLogsScreen> {
         itemCount: _logs.length,
         itemBuilder: (context, index) {
           final log = _logs[index];
-          final date = log['checkInTime'] != null ? _formatDate(log['checkInTime']) : 'Active Shift';
+          final date = log['checkInTime'] != null
+              ? _formatDate(log['checkInTime'])
+              : 'Active Shift';
 
           double regVal = 0.0;
           double otVal = 0.0;
 
           if (log['checkOutTime'] != null) {
-            regVal = double.tryParse(log['regularHours']?.toString() ?? '0') ?? 0.0;
+            regVal =
+                double.tryParse(log['regularHours']?.toString() ?? '0') ?? 0.0;
             otVal = double.tryParse(log['otHours']?.toString() ?? '0') ?? 0.0;
           } else if (log['checkInTime'] != null) {
             try {
               final checkIn = DateTime.parse(log['checkInTime']).toLocal();
-              final elapsedMinutes = DateTime.now().difference(checkIn).inMinutes;
+              final elapsedMinutes = DateTime.now()
+                  .difference(checkIn)
+                  .inMinutes;
               final elapsedHours = elapsedMinutes / 60.0;
-              final isWeekend = checkIn.weekday == DateTime.saturday || checkIn.weekday == DateTime.sunday;
+              final isWeekend =
+                  checkIn.weekday == DateTime.saturday ||
+                  checkIn.weekday == DateTime.sunday;
               if (isWeekend) {
                 regVal = 0.0;
                 otVal = elapsedHours;
@@ -94,7 +119,7 @@ class _TimeLogsScreenState extends State<TimeLogsScreen> {
 
           return Padding(
             padding: const EdgeInsets.only(bottom: 16),
-            child: FCard.raw(
+            child: DispatchRecord(
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
@@ -112,15 +137,24 @@ class _TimeLogsScreenState extends State<TimeLogsScreen> {
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
-                            color: hasOt ? AppTheme.secondaryAccent.withValues(alpha: 0.1) : Colors.white10,
+                            color: hasOt
+                                ? AppTheme.secondaryAccent.withValues(
+                                    alpha: 0.1,
+                                  )
+                                : AppTheme.divider,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
                             hasOt ? 'OT LOGGED' : 'STANDARD',
                             style: TextStyle(
-                              color: hasOt ? AppTheme.secondaryAccent : AppTheme.textOutline,
+                              color: hasOt
+                                  ? AppTheme.secondaryAccent
+                                  : AppTheme.textOutline,
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
                             ),
@@ -137,17 +171,29 @@ class _TimeLogsScreenState extends State<TimeLogsScreen> {
                             children: [
                               const Text(
                                 'REGULAR HOURS',
-                                style: TextStyle(color: AppTheme.textOutline, fontSize: 10, fontWeight: FontWeight.bold),
+                                style: TextStyle(
+                                  color: AppTheme.textOutline,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 '$regHours hrs',
-                                style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ],
                           ),
                         ),
-                        Container(width: 1, height: 40, color: Colors.white10),
+                        Container(
+                          width: 1,
+                          height: 40,
+                          color: AppTheme.divider,
+                        ),
                         const SizedBox(width: 16),
                         Expanded(
                           child: Column(
@@ -156,18 +202,22 @@ class _TimeLogsScreenState extends State<TimeLogsScreen> {
                               Text(
                                 'OVERTIME',
                                 style: TextStyle(
-                                  color: hasOt ? AppTheme.secondaryAccent : AppTheme.textOutline, 
-                                  fontSize: 10, 
-                                  fontWeight: FontWeight.bold
+                                  color: hasOt
+                                      ? AppTheme.secondaryAccent
+                                      : AppTheme.textOutline,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 '$otHours hrs',
                                 style: TextStyle(
-                                  color: hasOt ? AppTheme.secondaryAccent : Colors.white, 
-                                  fontSize: 20, 
-                                  fontWeight: FontWeight.bold
+                                  color: hasOt
+                                      ? AppTheme.secondaryAccent
+                                      : Colors.white,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
                             ],

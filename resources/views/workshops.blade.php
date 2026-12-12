@@ -1,41 +1,33 @@
-@extends('layouts.app')
+@extends('layouts.dispatch')
 
-@slot('title')
-    Workshop Management - LogiFlow Dispatch
-@endslot
+@section('title', 'Workshops')
+@section('admin-utilities', '1')
 
 @section('header-actions')
-<button onclick="openModal()" class="bg-secondary text-on-secondary px-6 py-2 rounded-lg flex items-center gap-2 font-semibold text-body-sm transition-all shadow-lg shadow-primary/20 hover:brightness-105 active:scale-95">
-    <span class="material-symbols-outlined text-[20px]">add_business</span>
-    Add Workshop
-</button>
+<button type="button" class="button primary" onclick="openModal()">+ Add workshop</button>
 @endsection
 
 @section('content')
-<div class="flex items-center justify-between mb-4">
-    <div>
-        <h2 class="font-headline-lg text-headline-lg text-white mb-1">Workshop Management</h2>
-        <p class="text-outline font-body-md">Manage static employer locations for daily allocations.</p>
-    </div>
-</div>
+@include('dispatch.heading', ['heading' => 'Workshops', 'description' => 'Manage workshop locations and their service coordinates.'])
+<div class="message" id="load-error" hidden><span role="status">Could not load workshops.</span> <button class="button" type="button" onclick="loadWorkshops()">Retry</button></div>
 
-<div class="glass-card rounded-xl overflow-hidden shadow-2xl">
-    <div class="px-6 py-5 border-b border-white/10 flex items-center justify-between">
-        <h2 class="text-headline-md font-headline-md text-on-surface text-white">Registered Workshops</h2>
+<div class="panel rounded-lg overflow-hidden">
+    <div class="section-heading">
+        <h2 class="text-headline-md text-on-surface">Registered Workshops</h2>
     </div>
-    <div class="overflow-x-auto">
+    <div class="table-scroll admin-table-scroll" tabindex="0" role="region" aria-label="Table results">
         <table class="w-full text-left border-collapse">
             <thead>
-                <tr class="bg-white/5 border-b border-white/10">
-                    <th class="px-6 py-4 text-label-caps font-label-caps text-on-surface-variant uppercase tracking-wider">Name</th>
-                    <th class="px-6 py-4 text-label-caps font-label-caps text-on-surface-variant uppercase tracking-wider">Address</th>
-                    <th class="px-6 py-4 text-label-caps font-label-caps text-on-surface-variant uppercase tracking-wider">Coordinates</th>
-                    <th class="px-6 py-4 text-label-caps font-label-caps text-on-surface-variant uppercase tracking-wider text-right">Actions</th>
+                <tr class="bg-surface-container-low border-b border-outline-variant">
+                    <th scope="col" class="px-6 py-4 text-label-caps text-on-surface-variant">Name</th>
+                    <th scope="col" class="px-6 py-4 text-label-caps text-on-surface-variant">Address</th>
+                    <th scope="col" class="px-6 py-4 text-label-caps text-on-surface-variant">Coordinates</th>
+                    <th scope="col" class="px-6 py-4 text-label-caps text-on-surface-variant text-right">Actions</th>
                 </tr>
             </thead>
-            <tbody id="workshopsTableBody" class="divide-y divide-white/5">
+            <tbody id="workshopsTableBody" class="divide-y divide-outline-variant">
                 <tr>
-                    <td colspan="4" class="px-6 py-8 text-center text-outline">Loading workshops...</td>
+                    <td colspan="4" class="px-6 py-8 text-center text-outline">Loading workshops…</td>
                 </tr>
             </tbody>
         </table>
@@ -43,56 +35,59 @@
 </div>
 
 <!-- Modal -->
-<div class="fixed inset-0 z-[100] hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-6" id="workshopModal">
-    <div class="glass-modal w-full max-w-md rounded-xl shadow-2xl overflow-hidden flex flex-col">
-        <div class="px-8 py-5 border-b border-white/10 flex justify-between items-center bg-white/5">
+<dialog id="workshopModal" class="admin-dialog" aria-labelledby="modalTitle">
+    <div class="dialog-content w-full max-w-md rounded-lg overflow-hidden flex flex-col">
+        <div class="dialog-heading border-b border-outline-variant flex justify-between items-center bg-surface-container-low">
             <div>
-                <h2 class="font-headline-sm text-headline-sm font-bold text-on-surface text-white" id="modalTitle">Add Workshop</h2>
+                <h2 class="text-headline-sm font-bold text-on-surface" id="modalTitle">Add Workshop</h2>
             </div>
-            <button class="p-2 hover:bg-white/10 rounded-full text-white transition-colors" onclick="closeModal()">
-                <span class="material-symbols-outlined">close</span>
+            <button class="p-2 hover:bg-white/10 rounded-md text-on-surface transition-colors" onclick="closeModal()" aria-label="Close">
+                <span aria-hidden="true" class="material-symbols-outlined">close</span>
             </button>
         </div>
-        <form id="workshopForm" class="p-8 space-y-6" onsubmit="saveWorkshop(event)">
-            <input type="hidden" id="workshopId">
+        <form id="workshopForm" class="dialog-body space-y-4" onsubmit="saveWorkshop(event)">
+            <input name="workshopId" type="hidden" id="workshopId">
             <div class="space-y-2">
-                <label class="font-label-caps text-label-caps text-on-surface-variant block">WORKSHOP NAME</label>
-                <input class="w-full bg-[#1A1B3A] border border-white/10 rounded-lg px-4 py-3 text-white focus:ring-2 focus:ring-secondary focus:border-transparent outline-none" id="wsName" required type="text" />
+                <label class="text-label-caps text-on-surface-variant block" for="wsName">Workshop name</label>
+                <input name="wsName" class="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 text-on-surface focus:ring-2 focus:ring-secondary focus:border-transparent outline-none" id="wsName" required type="text" />
             </div>
             <div class="space-y-2">
-                <label class="font-label-caps text-label-caps text-on-surface-variant block">ADDRESS</label>
-                <input class="w-full bg-[#1A1B3A] border border-white/10 rounded-lg px-4 py-3 text-white focus:ring-2 focus:ring-secondary focus:border-transparent outline-none" id="wsAddress" required type="text" />
+                <label class="text-label-caps text-on-surface-variant block" for="wsAddress">Address</label>
+                <input name="wsAddress" class="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 text-on-surface focus:ring-2 focus:ring-secondary focus:border-transparent outline-none" id="wsAddress" required type="text" />
             </div>
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="font-label-caps text-label-caps text-on-surface-variant block mb-1 text-[10px]">LATITUDE (Optional)</label>
-                    <input class="w-full bg-[#1A1B3A] border border-white/10 rounded-lg px-4 py-2.5 text-white focus:ring-2 focus:ring-secondary focus:border-transparent outline-none text-sm" id="wsLat" type="number" step="any" placeholder="e.g. 6.9271" />
+                    <label class="text-label-caps text-on-surface-variant block mb-1 text-[10px]" for="wsLat">Latitude (optional)</label>
+                    <input name="wsLat" class="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-2.5 text-on-surface focus:ring-2 focus:ring-secondary focus:border-transparent outline-none text-sm" id="wsLat" type="number" step="any" placeholder="e.g. 6.9271" />
                 </div>
                 <div>
-                    <label class="font-label-caps text-label-caps text-on-surface-variant block mb-1 text-[10px]">LONGITUDE (Optional)</label>
-                    <input class="w-full bg-[#1A1B3A] border border-white/10 rounded-lg px-4 py-2.5 text-white focus:ring-2 focus:ring-secondary focus:border-transparent outline-none text-sm" id="wsLng" type="number" step="any" placeholder="e.g. 79.8612" />
+                    <label class="text-label-caps text-on-surface-variant block mb-1 text-[10px]" for="wsLng">Longitude (optional)</label>
+                    <input name="wsLng" class="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-2.5 text-on-surface focus:ring-2 focus:ring-secondary focus:border-transparent outline-none text-sm" id="wsLng" type="number" step="any" placeholder="e.g. 79.8612" />
                 </div>
             </div>
-            <div class="pt-6 border-t border-white/10 flex justify-end gap-4">
+            <div class="pt-6 border-t border-outline-variant flex justify-end gap-4">
                 <button class="px-4 py-2.5 font-bold text-on-surface-variant hover:bg-white/10 rounded-lg transition-colors" onclick="closeModal()" type="button">Cancel</button>
-                <button class="px-6 py-2.5 bg-secondary text-on-secondary font-bold rounded-lg shadow-lg shadow-secondary/20 hover:brightness-105 active:scale-95 transition-all" type="submit" id="saveBtn">Save</button>
+                <button class="px-6 py-2.5 bg-secondary text-on-secondary font-bold rounded-lg hover:brightness-105 active:scale-95" type="submit" id="saveBtn">Save</button>
             </div>
         </form>
     </div>
-</div>
+</dialog>
 @endsection
 
 @section('scripts')
 <script>
     async function loadWorkshops() {
+        const error = document.getElementById('load-error');
+        error.hidden = true;
         const token = localStorage.getItem('api_token');
         try {
             const response = await fetch('/api/v1/admin/workshops', {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
+            if (!response.ok) throw new Error("List request failed");
             const data = await response.json();
             const tbody = document.getElementById('workshopsTableBody');
-            
+
             if (data.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="4" class="px-6 py-8 text-center text-outline">No workshops registered.</td></tr>`;
                 return;
@@ -100,14 +95,14 @@
 
             tbody.innerHTML = data.map(ws => `
                 <tr class="hover:bg-white/[0.02] transition-colors group">
-                    <td class="px-6 py-5 text-white font-bold">${escapeHtml(ws.name)}</td>
+                    <td class="px-6 py-5 text-on-surface font-bold">${escapeHtml(ws.name)}</td>
                     <td class="px-6 py-5 text-on-surface-variant">${escapeHtml(ws.address)}</td>
-                    <td class="px-6 py-5 text-secondary text-sm font-mono">${ws.latitude}, ${ws.longitude}</td>
+                    <td class="px-6 py-5 text-secondary text-sm">${ws.latitude}, ${ws.longitude}</td>
                     <td class="px-6 py-5 text-right">
-                        <button onclick="editWorkshop(${ws.id}, '${escapeHtml(ws.name)}', '${escapeHtml(ws.address)}', ${ws.latitude}, ${ws.longitude})" class="px-3 py-1.5 border border-white/10 hover:border-secondary hover:text-secondary rounded-lg font-semibold text-xs transition-colors text-white">
+                        <button onclick="editWorkshop(${ws.id}, ${escapeHtml(JSON.stringify(ws.name))}, ${escapeHtml(JSON.stringify(ws.address))}, ${ws.latitude}, ${ws.longitude})" class="px-3 py-1.5 border border-outline-variant hover:border-secondary hover:text-secondary rounded-lg font-semibold text-xs transition-colors text-on-surface">
                             Edit
                         </button>
-                        <button onclick="deleteWorkshop(${ws.id})" class="px-3 py-1.5 border border-white/10 hover:border-error hover:text-error rounded-lg font-semibold text-xs transition-colors text-white ml-2">
+                        <button onclick="deleteWorkshop(${ws.id})" class="px-3 py-1.5 border border-outline-variant hover:border-error hover:text-error rounded-lg font-semibold text-xs transition-colors text-on-surface ml-2">
                             Delete
                         </button>
                     </td>
@@ -115,6 +110,8 @@
             `).join('');
         } catch (err) {
             console.error(err);
+            error.hidden = false;
+            document.getElementById('workshopsTableBody').innerHTML = Dispatch.rowMessage(4, 'Data unavailable.');
         }
     }
 
@@ -125,7 +122,7 @@
         document.getElementById('wsLat').value = '';
         document.getElementById('wsLng').value = '';
         document.getElementById('modalTitle').innerText = 'Add Workshop';
-        document.getElementById('workshopModal').classList.remove('hidden');
+        Dispatch.openDialog('workshopModal');
     }
 
     function editWorkshop(id, name, address, lat, lng) {
@@ -135,11 +132,11 @@
         document.getElementById('wsLat').value = lat;
         document.getElementById('wsLng').value = lng;
         document.getElementById('modalTitle').innerText = 'Edit Workshop';
-        document.getElementById('workshopModal').classList.remove('hidden');
+        Dispatch.openDialog('workshopModal');
     }
 
     function closeModal() {
-        document.getElementById('workshopModal').classList.add('hidden');
+        document.getElementById('workshopModal').close();
     }
 
     async function saveWorkshop(e) {

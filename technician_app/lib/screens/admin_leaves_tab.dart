@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:forui/forui.dart';
 import 'package:intl/intl.dart';
 import '../services/api_service.dart';
 import '../core/theme.dart';
+import '../core/dispatch_widgets.dart';
 
 class AdminLeavesTab extends StatefulWidget {
   const AdminLeavesTab({super.key});
@@ -51,23 +51,17 @@ class _AdminLeavesTabState extends State<AdminLeavesTab> {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Center(child: CircularProgressIndicator(color: AppTheme.secondaryAccent));
+      return const Center(
+        child: CircularProgressIndicator(color: AppTheme.secondaryAccent),
+      );
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 24, 16, 8),
-          child: Text(
-            'LEAVE APPLICATIONS',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1.5,
-              color: AppTheme.textOutline,
-            ),
-          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppTheme.gutter),
+          child: DispatchHeading('Leave requests'),
         ),
         Expanded(
           child: RefreshIndicator(
@@ -79,9 +73,16 @@ class _AdminLeavesTabState extends State<AdminLeavesTab> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.event_available, color: AppTheme.textOutline, size: 48),
+                        const Icon(
+                          Icons.event_available,
+                          color: AppTheme.textOutline,
+                          size: 48,
+                        ),
                         const SizedBox(height: 16),
-                        const Text('No leave applications found', style: TextStyle(color: Colors.white70)),
+                        const Text(
+                          'No leave applications found',
+                          style: TextStyle(color: Colors.white70),
+                        ),
                       ],
                     ),
                   )
@@ -90,47 +91,67 @@ class _AdminLeavesTabState extends State<AdminLeavesTab> {
                     itemCount: _leaves.length,
                     itemBuilder: (context, index) {
                       final leave = _leaves[index];
-                      final techName = leave['technician'] != null ? leave['technician']['name'] : 'Unknown';
+                      final techName = leave['technician'] != null
+                          ? leave['technician']['name']
+                          : 'Unknown';
                       final leaveType = leave['leaveType'] ?? 'Unknown';
                       final status = leave['status'] ?? 'pending';
                       final statusColor = _getStatusColor(status);
-                      
+
                       String dateRange = '';
-                      if (leave['startDate'] != null && leave['endDate'] != null) {
+                      if (leave['startDate'] != null &&
+                          leave['endDate'] != null) {
                         final start = DateTime.parse(leave['startDate']);
                         final end = DateTime.parse(leave['endDate']);
-                        if (start.year == end.year && start.month == end.month && start.day == end.day) {
+                        if (start.year == end.year &&
+                            start.month == end.month &&
+                            start.day == end.day) {
                           dateRange = DateFormat('MMM d, yyyy').format(start);
                         } else {
-                          dateRange = '${DateFormat('MMM d').format(start)} - ${DateFormat('MMM d, yyyy').format(end)}';
+                          dateRange =
+                              '${DateFormat('MMM d').format(start)} - ${DateFormat('MMM d, yyyy').format(end)}';
                         }
                       }
 
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 16),
-                        child: FCard.raw(
+                        child: DispatchRecord(
                           child: Padding(
                             padding: const EdgeInsets.all(16),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Expanded(
                                       child: Text(
                                         techName,
-                                        style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
                                       decoration: BoxDecoration(
-                                        color: statusColor.withValues(alpha: 0.2),
+                                        color: statusColor.withValues(
+                                          alpha: 0.2,
+                                        ),
                                         borderRadius: BorderRadius.circular(4),
-                                        border: Border.all(color: statusColor.withValues(alpha: 0.5)),
+                                        border: Border.all(
+                                          color: statusColor.withValues(
+                                            alpha: 0.5,
+                                          ),
+                                        ),
                                       ),
                                       child: Text(
                                         status.toUpperCase(),
@@ -146,43 +167,68 @@ class _AdminLeavesTabState extends State<AdminLeavesTab> {
                                 const SizedBox(height: 8),
                                 Row(
                                   children: [
-                                    const Icon(Icons.beach_access, color: Colors.blueAccent, size: 14),
+                                    const Icon(
+                                      Icons.beach_access,
+                                      color: Colors.blueAccent,
+                                      size: 14,
+                                    ),
                                     const SizedBox(width: 6),
                                     Text(
                                       leaveType,
-                                      style: const TextStyle(color: Colors.blueAccent, fontSize: 13, fontWeight: FontWeight.bold),
+                                      style: const TextStyle(
+                                        color: Colors.blueAccent,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                     ),
                                   ],
                                 ),
                                 const SizedBox(height: 12),
-                                const Divider(color: Colors.white10),
+                                const Divider(color: AppTheme.divider),
                                 const SizedBox(height: 8),
                                 Row(
                                   children: [
-                                    const Icon(Icons.date_range, color: AppTheme.textOutline, size: 14),
+                                    const Icon(
+                                      Icons.date_range,
+                                      color: AppTheme.textOutline,
+                                      size: 14,
+                                    ),
                                     const SizedBox(width: 6),
                                     Text(
                                       dateRange,
-                                      style: const TextStyle(color: Colors.white70, fontSize: 13),
+                                      style: const TextStyle(
+                                        color: Colors.white70,
+                                        fontSize: 13,
+                                      ),
                                     ),
                                   ],
                                 ),
-                                if (leave['reason'] != null && leave['reason'].toString().isNotEmpty) ...[
+                                if (leave['reason'] != null &&
+                                    leave['reason'].toString().isNotEmpty) ...[
                                   const SizedBox(height: 8),
                                   Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      const Icon(Icons.notes, color: AppTheme.textOutline, size: 14),
+                                      const Icon(
+                                        Icons.notes,
+                                        color: AppTheme.textOutline,
+                                        size: 14,
+                                      ),
                                       const SizedBox(width: 6),
                                       Expanded(
                                         child: Text(
                                           leave['reason'],
-                                          style: const TextStyle(color: Colors.white54, fontSize: 12, fontStyle: FontStyle.italic),
+                                          style: const TextStyle(
+                                            color: AppTheme.textOutline,
+                                            fontSize: 12,
+                                            fontStyle: FontStyle.italic,
+                                          ),
                                         ),
                                       ),
                                     ],
                                   ),
-                                ]
+                                ],
                               ],
                             ),
                           ),

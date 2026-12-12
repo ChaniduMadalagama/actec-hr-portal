@@ -3,7 +3,7 @@ import 'package:geolocator/geolocator.dart';
 import '../services/api_service.dart';
 import 'login_screen.dart';
 import 'main_navigation_screen.dart';
-import '../core/theme.dart';
+import '../core/dispatch_widgets.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -12,7 +12,8 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _fadeAnimation;
   late Animation<double> _scaleAnimation;
@@ -25,13 +26,15 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
       vsync: this,
     );
 
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeIn),
-    );
+    _fadeAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeIn));
 
-    _scaleAnimation = Tween<double>(begin: 0.8, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
-    );
+    _scaleAnimation = Tween<double>(
+      begin: 0.8,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutBack));
 
     _controller.forward();
 
@@ -59,9 +62,9 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
         MaterialPageRoute(builder: (_) => const MainNavigationScreen()),
       );
     } else {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-      );
+      Navigator.of(
+        context,
+      ).pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen()));
     }
   }
 
@@ -73,63 +76,17 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) {
+    const brand = Padding(padding: EdgeInsets.all(24), child: DispatchBrand());
     return Scaffold(
-      backgroundColor: AppTheme.background,
       body: Center(
-        child: FadeTransition(
-          opacity: _fadeAnimation,
-          child: ScaleTransition(
-            scale: _scaleAnimation,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // Custom Icon Logo for LogiFlow
-                Container(
-                  width: 100,
-                  height: 100,
-                  decoration: BoxDecoration(
-                    color: AppTheme.secondary.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppTheme.secondaryAccent.withValues(alpha: 0.5), width: 2),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppTheme.secondaryAccent.withValues(alpha: 0.2),
-                        blurRadius: 20,
-                        spreadRadius: 5,
-                      ),
-                    ],
-                  ),
-                  child: const Center(
-                    child: Icon(
-                      Icons.electric_bolt, // Represents technician/dispatch
-                      size: 50,
-                      color: AppTheme.secondaryAccent,
-                    ),
-                  ),
+        child: SizedBox(
+          width: 240,
+          child: MediaQuery.disableAnimationsOf(context)
+              ? brand
+              : FadeTransition(
+                  opacity: _fadeAnimation,
+                  child: ScaleTransition(scale: _scaleAnimation, child: brand),
                 ),
-                const SizedBox(height: 24),
-                const Text(
-                  'LOGIFLOW',
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 4,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'DISPATCH HQ • TECHNICIAN',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 2,
-                    color: AppTheme.textOutline,
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );
