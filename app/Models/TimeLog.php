@@ -22,6 +22,7 @@ class TimeLog extends Model
         'total_hours',
         'regular_hours',
         'ot_hours',
+        'overtime_breakdown',
         'is_manual_override',
         'device_tamper_flag',
     ];
@@ -36,6 +37,7 @@ class TimeLog extends Model
         'total_hours' => 'float',
         'regular_hours' => 'float',
         'ot_hours' => 'float',
+        'overtime_breakdown' => 'array',
         'is_manual_override' => 'boolean',
         'device_tamper_flag' => 'boolean',
     ];

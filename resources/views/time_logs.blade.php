@@ -12,11 +12,13 @@
 <div class="message" id="load-error" hidden><span role="status">Could not load time logs.</span> <button class="button" type="button" onclick="loadLogs()">Retry</button></div>
 
 <dl class="metrics panel" aria-label="Summary">
-    <div><dt>Regular hours</dt><dd id="totalHoursText">–</dd></div>
-    <div><dt>Overtime hours</dt><dd id="totalOtHoursText">–</dd></div>
+    <div><dt>Worked hours</dt><dd id="totalHoursText">–</dd></div>
+    <div><dt>Credited overtime</dt><dd id="totalOtHoursText">–</dd></div>
     <div><dt>Flagged logs</dt><dd id="tamperCountText">–</dd></div>
     <div><dt>Compliance</dt><dd id="complianceText">–</dd><div class="bar-track" aria-hidden="true"><span id="complianceBar" class="bg-secondary"></span></div></div>
 </dl>
+
+<p class="secondary">Automatic OT is capped at 40 hours per technician, Monday–Sunday in Sri Lanka. Weekend and Poya work qualifies as overtime. Worked hours are recorded in full.</p>
 
 <!-- Data Grid (Table Section) -->
 <div class="panel rounded-lg overflow-hidden flex flex-col">
@@ -41,7 +43,7 @@
                     <th scope="col" class="p-4 text-[11px] text-on-surface-variant">In-Time</th>
                     <th scope="col" class="p-4 text-[11px] text-on-surface-variant">Out-Time</th>
                     <th scope="col" class="p-4 text-[11px] text-on-surface-variant text-right">Reg Hours</th>
-                    <th scope="col" class="p-4 text-[11px] text-secondary text-right">OT Hours</th>
+                    <th scope="col" class="p-4 text-[11px] text-secondary text-right">Credited OT</th>
                     <th scope="col" class="p-4 text-[11px] text-on-surface-variant">Audit Status</th>
                 </tr>
             </thead>
@@ -92,6 +94,7 @@
         <label class="field">Overtime hours
             <input id="overtimeHours" name="ot_hours" type="number" min="0" step="0.01" required>
         </label>
+        <p class="secondary">Set this to 0 to remove credited OT. Worked hours are preserved and the weekly cap still applies.</p>
         <p id="overtimeError" class="message" role="alert" hidden></p>
         <div class="actions justify-end">
             <button class="button" type="button" id="cancelOvertime">Cancel</button>
@@ -179,7 +182,7 @@
             const checkOut = log.checkOutTime ? new Date(log.checkOutTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : 'N/A';
             const hoursVal = log.regularHours !== null ? parseFloat(log.regularHours) : 0;
             const otHoursVal = log.otHours !== null ? parseFloat(log.otHours) : 0;
-            totalHours += hoursVal;
+            totalHours += Number(log.totalHours ?? (hoursVal + otHoursVal));
             totalOtHours += otHoursVal;
 
             const regHoursDisplay = log.regularHours !== null ? `${log.regularHours} hrs` : 'Active';
@@ -224,6 +227,8 @@
                     <td class="p-4 font-bold text-right text-on-surface">${regHoursDisplay}</td>
                     <td class="p-4 text-right text-on-surface">
                         ${otHoursDisplay}
+                        ${log.cappedOtHours > 0 ? `<span class="secondary">${Number(log.cappedOtHours).toFixed(2)} hrs capped</span>` : ''}
+                        ${log.poyaHours > 0 ? '<span class="secondary">Includes Poya work</span>' : ''}
                         ${log.isManualOverride ? '<span class="secondary">Adjusted</span>' : ''}
                         ${log.checkOutTime ? `<button type="button" class="button" data-overtime-id="${escapeHtml(String(log.id))}">Adjust</button>` : ''}
                     </td>
@@ -296,7 +301,7 @@
                 body: JSON.stringify({ot_hours: Number(overtimeHours.value)}),
             });
             const result = await response.json();
-            if (!response.ok) throw new Error(result.message || 'Could not save overtime.');
+            if (!response.ok) throw new Error(result.errors?.ot_hours?.[0] || result.message || 'Could not save overtime.');
             Object.assign(editingOvertimeLog, result.timeLog);
             overtimeDialog.close();
             applyFilters();

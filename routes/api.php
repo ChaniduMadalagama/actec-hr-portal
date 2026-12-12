@@ -59,6 +59,7 @@ Route::prefix('v1')->group(function () {
         Route::post('jobs/{job}/photos', [\App\Http\Controllers\Api\V1\JobPhotoController::class, 'upload']);
         Route::post('location', [TechnicianController::class, 'updateLocation']);
         Route::get('logs/time-tracking', [TechnicianController::class, 'myTimeLogs']);
+        Route::get('logs/overtime-summary', [TechnicianController::class, 'overtimeSummary']);
         
         Route::get('leaves', [\App\Http\Controllers\Api\V1\LeaveRequestController::class, 'myLeaves']);
         Route::post('leaves', [\App\Http\Controllers\Api\V1\LeaveRequestController::class, 'apply']);

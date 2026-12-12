@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\v1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Job;
+use App\Services\OvertimeCalculator;
 use Illuminate\Http\Request;
 use App\Repositories\Contracts\JobRepositoryInterface;
 use App\Repositories\Contracts\TimeLogRepositoryInterface;
@@ -255,7 +256,7 @@ class TechnicianController extends Controller
     /**
      * Check out from a job.
      */
-    public function checkOut(Request $request, $id)
+    public function checkOut(Request $request, $id, OvertimeCalculator $overtime)
     {
         $job = $this->jobRepository->find($id);
 
@@ -302,69 +303,52 @@ class TechnicianController extends Controller
         $variance = abs($serverTime->diffInSeconds($deviceTime));
         $tamperFlag = $timeLog->device_tamper_flag || ($variance > 300); 
 
-        $sessions = $job->sessions()->orderBy('start_time')->get();
+        $timeLog = DB::transaction(function () use ($job, $user, $serverTime, $validated, $tamperFlag, $isTeamMember, $variance, $overtime) {
+            $job = Job::query()->lockForUpdate()->findOrFail($job->id);
+            $timeLog = $this->timeLogRepository->getActiveLogForJob($job->id, $user->id);
+            abort_unless($timeLog, 409, 'This check-in has already been closed.');
 
-        // Helper to checkout a specific user log
-        $checkoutUserLog = function($userId, $userTimeLog, $isTampered) use ($job, $serverTime, $validated, $sessions) {
-            $checkInTime = Carbon::parse($userTimeLog->check_in_time);
-            $cursor = $checkInTime->copy();
-            $seconds = 0;
-            foreach ($sessions as $session) {
-                $start = $cursor->max($session->start_time);
-                $end = $serverTime->min($session->end_time ?? $serverTime);
-                if ($end->greaterThan($start)) {
-                    $seconds += $start->diffInSeconds($end);
-                    $cursor = $end;
-                }
-            }
-            // Older records may have no work sessions. Keep their elapsed-time calculation.
-            $totalHours = round(($sessions->isEmpty() ? $checkInTime->diffInSeconds($serverTime) : $seconds) / 3600, 2);
-            $standardDailyHours = 8.0;
-            $regularHours = min($totalHours, $standardDailyHours);
-            $otHours = max(0, $totalHours - $standardDailyHours);
+            $sessions = $job->sessions()->orderBy('start_time')->get();
 
-            if ($checkInTime->isWeekend()) {
-                $otHours = $totalHours;
-                $regularHours = 0;
-            }
+            // Helper to checkout a specific user log
+            $checkoutUserLog = function($userId, $userTimeLog, $isTampered) use ($job, $serverTime, $validated, $sessions, $overtime) {
+                return $this->timeLogRepository->updateCheckOut($job->id, $userId, [
+                    'check_out_time' => $serverTime,
+                    'check_out_lat' => $validated['latitude'] ?? null,
+                    'check_out_lng' => $validated['longitude'] ?? null,
+                    'device_tamper_flag' => $isTampered,
+                ] + $overtime->calculate($userTimeLog, $sessions, $serverTime));
+            };
 
-            return $this->timeLogRepository->updateCheckOut($job->id, $userId, [
-                'check_out_time' => $serverTime,
-                'check_out_lat' => $validated['latitude'] ?? null,
-                'check_out_lng' => $validated['longitude'] ?? null,
-                'total_hours' => $totalHours,
-                'regular_hours' => $regularHours,
-                'ot_hours' => $otHours,
-                'device_tamper_flag' => $isTampered,
-            ]);
-        };
+            // Checkout current user
+            $timeLog = $checkoutUserLog($user->id, $timeLog, $tamperFlag);
+            $user->update(['current_status' => 'off_duty']);
 
-        // Checkout current user
-        $timeLog = $checkoutUserLog($user->id, $timeLog, $tamperFlag);
-        $user->update(['current_status' => 'off_duty']);
-
-        // Team Leader Selective Check-Out Logic
-        if ($isTeamMember && $job->team->leader() && $job->team->leader()->id === $user->id) {
-            $selectedIds = $validated['member_ids'] ?? [];
-            foreach ($job->team->members as $member) {
-                if ($member->id !== $user->id && (empty($selectedIds) || in_array($member->id, $selectedIds))) {
-                    $memberLog = $this->timeLogRepository->getActiveLogForJob($job->id, $member->id);
-                    if ($memberLog) {
-                        $checkoutUserLog($member->id, $memberLog, $memberLog->device_tamper_flag || $variance > 300);
-                        $member->update(['current_status' => 'off_duty']);
+            // Team Leader Selective Check-Out Logic
+            if ($isTeamMember && $job->team->leader() && $job->team->leader()->id === $user->id) {
+                $selectedIds = $validated['member_ids'] ?? [];
+                foreach ($job->team->members as $member) {
+                    if ($member->id !== $user->id && (empty($selectedIds) || in_array($member->id, $selectedIds))) {
+                        $memberLog = $this->timeLogRepository->getActiveLogForJob($job->id, $member->id);
+                        if ($memberLog) {
+                            $checkoutUserLog($member->id, $memberLog, $memberLog->device_tamper_flag || $variance > 300);
+                            $member->update(['current_status' => 'off_duty']);
+                        }
                     }
                 }
             }
-        }
 
-        if (! $job->timeLogs()->whereNull('check_out_time')->exists()) {
-            $job->sessions()->whereNull('end_time')->update([
-                'end_time' => $serverTime,
-                'end_lat' => $validated['latitude'] ?? null,
-                'end_lng' => $validated['longitude'] ?? null,
-            ]);
-            $this->jobRepository->updateStatus($job->id, 'completed');
-        }
+            if (! $job->timeLogs()->whereNull('check_out_time')->exists()) {
+                $job->sessions()->whereNull('end_time')->update([
+                    'end_time' => $serverTime,
+                    'end_lat' => $validated['latitude'] ?? null,
+                    'end_lng' => $validated['longitude'] ?? null,
+                ]);
+                $this->jobRepository->updateStatus($job->id, 'completed');
+            }
+
+            return $timeLog;
+        }, 3);
 
         return response()->json([
             'message' => 'Checked out successfully.',
@@ -405,6 +389,11 @@ class TechnicianController extends Controller
 
         return $earthRadius * $c;
     }
+    public function overtimeSummary(Request $request, OvertimeCalculator $overtime)
+    {
+        return response()->json($overtime->currentWeek($request->user()));
+    }
+
     /**
      * Get the authenticated technician's own time logs (for OT tracking).
      */

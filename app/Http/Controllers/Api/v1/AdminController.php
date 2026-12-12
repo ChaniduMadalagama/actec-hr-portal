@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\v1;
 
 use App\Http\Controllers\Controller;
+use App\Services\OvertimeCalculator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Hash;
@@ -157,18 +158,15 @@ class AdminController extends Controller
     /**
      * Admin manual override for Overtime (OT) hours.
      */
-    public function overrideTimeLog(Request $request, $id)
+    public function overrideTimeLog(Request $request, $id, OvertimeCalculator $overtime)
     {
         $validated = $request->validate([
-            'ot_hours' => 'required|numeric|min:0',
+            'ot_hours' => 'required|numeric|min:0|decimal:0,2',
         ]);
 
         $log = \App\Models\TimeLog::findOrFail($id);
         
-        $log->update([
-            'ot_hours' => $validated['ot_hours'],
-            'is_manual_override' => true,
-        ]);
+        $log = $overtime->override($log, (float) $validated['ot_hours']);
 
         return response()->json([
             'message' => 'Time log updated successfully.',

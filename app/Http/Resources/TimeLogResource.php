@@ -27,6 +27,15 @@ class TimeLogResource extends JsonResource
             'totalHours' => $this->total_hours,
             'regularHours' => $this->regular_hours,
             'otHours' => $this->ot_hours,
+            'eligibleOtHours' => $this->overtime_breakdown === null || in_array(null, array_column($this->overtime_breakdown, 'eligible'), true)
+                ? null
+                : array_sum(array_column($this->overtime_breakdown, 'eligible')) / 100,
+            'cappedOtHours' => $this->overtime_breakdown === null
+                ? null
+                : array_sum(array_column($this->overtime_breakdown, 'capped')) / 100,
+            'poyaHours' => $this->overtime_breakdown === null
+                ? null
+                : array_sum(array_column($this->overtime_breakdown, 'poya')) / 100,
             'isManualOverride' => (bool) $this->is_manual_override,
             'deviceTamperFlag' => $this->device_tamper_flag,
             'job' => new JobResource($this->whenLoaded('job')),
