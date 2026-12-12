@@ -13,11 +13,11 @@ class TechnicianApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = FThemes.zinc.dark.touch;
+    final theme = FThemes.zinc.light.touch;
     return MaterialApp(
       title: 'LogiFlow Dispatch',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkTheme,
+      theme: AppTheme.lightTheme,
       builder: (context, child) => FTheme(
         data: theme,
         child: FToaster(child: FTooltipGroup(child: child!)),

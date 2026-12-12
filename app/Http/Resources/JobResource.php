@@ -32,6 +32,19 @@ class JobResource extends JsonResource
             'technician' => new UserResource($this->whenLoaded('technician')),
             'team' => $this->whenLoaded('team'),
             'timeLogs' => TimeLogResource::collection($this->whenLoaded('timeLogs')),
+            'timer' => $this->whenLoaded('sessions', function () {
+                $session = $this->sessions->first();
+                if (! $session) {
+                    return null;
+                }
+
+                $paused = $this->status === 'paused';
+
+                return [
+                    'action' => $paused ? 'Paused' : 'Resumed',
+                    'actor' => \App\Models\User::find($paused ? $session->paused_by : $session->started_by)?->name,
+                ];
+            }),
             'createdAt' => $this->created_at?->toIso8601String(),
             'updatedAt' => $this->updated_at?->toIso8601String(),
         ];

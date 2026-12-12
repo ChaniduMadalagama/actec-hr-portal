@@ -167,13 +167,52 @@ class DispatchJobStatus extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final (label, color) = switch (status.toLowerCase()) {
-      'pending' => ('Pending', colors.onSurfaceVariant),
+      'pending' => ('Pending', AppTheme.warning),
       'in-route' => ('En route', colors.primary),
-      'in-progress' => ('In progress', colors.primary),
-      'paused' => ('Paused', colors.onSurfaceVariant),
-      'completed' => ('Completed', colors.onSurfaceVariant),
+      'in-progress' => ('In progress', AppTheme.success),
+      'paused' => ('Paused', AppTheme.warning),
+      'completed' => ('Completed', AppTheme.success),
       _ => (status, colors.onSurfaceVariant),
     };
     return DispatchStatus(label, color: color);
+  }
+}
+
+class DispatchEmptyState extends StatelessWidget {
+  const DispatchEmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.description,
+    this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: theme.colorScheme.primary, size: 28),
+          const SizedBox(height: 12),
+          Text(title, style: theme.textTheme.titleLarge),
+          const SizedBox(height: 4),
+          Text(
+            description,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          if (action != null) ...[const SizedBox(height: 12), action!],
+        ],
+      ),
+    );
   }
 }

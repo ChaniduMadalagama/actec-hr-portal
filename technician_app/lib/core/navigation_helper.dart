@@ -75,7 +75,7 @@ class NavigationHelper {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel', style: TextStyle(color: Colors.white70)),
+              child: const Text('Cancel'),
             ),
             TextButton(
               onPressed: () async {

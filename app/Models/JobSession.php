@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class JobSession extends Model
 {
     protected $fillable = [
-        'job_id',
+        'job_id', 'started_by', 'paused_by',
         'start_time',
         'end_time',
         'start_lat',

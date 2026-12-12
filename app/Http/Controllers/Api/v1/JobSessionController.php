@@ -31,6 +31,11 @@ class JobSessionController extends Controller
             $job = Job::query()->lockForUpdate()->findOrFail($id);
             abort_unless($job->assigned_to === $userId || $job->team?->members->contains($userId), 403);
 
+            abort_if($job->team_id && $job->team?->leader()?->id !== $userId, 403,
+                'Only the team leader can change the shared timer.');
+            abort_unless($job->timeLogs()->where('technician_id', $userId)->whereNull('check_out_time')->exists(),
+                409, 'Check in before changing the job timer.');
+
             if ($job->status === $to) {
                 return response()->json(['job' => $job]);
             }
@@ -47,12 +52,14 @@ class JobSessionController extends Controller
                 }
                 $open->fill([
                     'end_time' => $now,
+                    'paused_by' => $userId,
                     'end_lat' => $coordinates['latitude'] ?? null,
                     'end_lng' => $coordinates['longitude'] ?? null,
                 ])->save();
             } else {
                 $job->sessions()->firstOrCreate(['end_time' => null], [
                     'start_time' => $now,
+                    'started_by' => $userId,
                     'start_lat' => $coordinates['latitude'] ?? null,
                     'start_lng' => $coordinates['longitude'] ?? null,
                 ]);

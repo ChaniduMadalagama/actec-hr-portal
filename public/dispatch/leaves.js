@@ -50,7 +50,8 @@
         const action = decision === 'approved' ? 'Approve' : 'Reject';
         document.querySelector('#leave-review-title').textContent = `${action} leave request?`;
         document.querySelector('#leave-review-context').textContent = leave.user?.name || 'Technician';
-        confirm.textContent = action;
+        confirm.textContent = decision === 'approved' ? 'Approve leave' : 'Reject leave';
+        confirm.classList.toggle('danger', decision === 'rejected');
         reviewError.hidden = true;
         dialog.showModal();
     });

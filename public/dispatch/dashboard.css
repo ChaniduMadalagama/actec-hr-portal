@@ -63,7 +63,6 @@ h2 { font-size: 16px; line-height: 1.3; font-weight: 700; }
 .metrics dt { font-weight: 600; color: var(--muted); font-size: 12px; }
 .metrics dd { margin-top: 3px; font-size: 26px; letter-spacing: -.4px; line-height: 1.25; font-weight: 700; font-variant-numeric: tabular-nums; }
 .overview-grid { display: grid; grid-template-columns: minmax(0, 2.25fr) minmax(270px, 1fr); gap: 16px; align-items: start; }
-.side-panels { display: grid; gap: 16px; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 16px; }
 .toolbar input, .toolbar select { min-height: 36px; background: var(--surface); border: 1px solid #b9c5d6; border-radius: 6px; color: var(--ink); padding: 6px 10px; }
 .toolbar input { width: min(100%, 330px); }
@@ -98,10 +97,10 @@ td strong, .secondary { display: block; }
 .breakdown strong { font-variant-numeric: tabular-nums; text-align: right; font-size: 12px; }
 .bar-track { height: 6px; border-radius: 4px; background: var(--accent-quiet); overflow: hidden; }
 .bar-track span { display: block; height: 100%; background: currentColor; }
-#map { height: 264px; border-top: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius); background: #e9eff5; }
+#map { border-top: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius); background: #e9eff5; }
 .map-note { padding: 10px 16px; color: var(--muted); font-size: 12px; }
 .updated { color: var(--muted); font-size: 12px; text-align: right; }
-@media (max-width: 1130px) { .overview-grid { grid-template-columns: 1fr; } .side-panels { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; } }
+@media (max-width: 1130px) { .overview-grid { grid-template-columns: 1fr; } }
 @media (max-width: 850px) { .sidebar { display: none; } .workspace { margin-left: 0; } #open-menu { display: inline-flex; } }
 @media (max-width: 600px) {
     .main, .topbar { padding-inline: 16px; }
@@ -110,7 +109,6 @@ td strong, .secondary { display: block; }
     .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
     .metrics > div:nth-child(odd) { border-left: 0; }
     .metrics > div:nth-child(n+3) { border-top: 1px solid var(--line); }
-    .side-panels { grid-template-columns: 1fr; }
 }
 .overview-table { max-height: clamp(340px, calc(100dvh - 505px), 590px); }
 .jobs-scroll { max-height: clamp(310px, calc(100dvh - 325px), 740px); }
@@ -211,3 +209,107 @@ td strong, .secondary { display: block; }
 .job-photo-grid li { min-width: 0; }
 .job-photo-grid a { display: block; }
 .job-photo-grid img { display: block; width: 100%; height: 180px; object-fit: contain; background: var(--canvas); border: 1px solid var(--line); border-radius: 6px; }
+
+/* Workflow dialogs share the same shell across dashboard pages. */
+dialog.workflow-dialog {
+    --dialog-width: 520px;
+    --dialog-gutter: 24px;
+    width: min(var(--dialog-width), calc(100% - 32px));
+    max-width: none;
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 0;
+    background: var(--surface);
+    overscroll-behavior: contain;
+}
+dialog.workflow-dialog[open] { display: flex; flex-direction: column; }
+dialog.workflow-dialog.dialog-wide { --dialog-width: 820px; }
+dialog.workflow-dialog .dialog-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px var(--dialog-gutter);
+    border-bottom: 1px solid var(--line);
+}
+.workflow-dialog .dialog-heading h2 { font-size: 18px; line-height: 1.3; letter-spacing: -.02em; }
+.workflow-dialog .dialog-heading .secondary { margin-top: 4px; overflow-wrap: anywhere; }
+dialog.workflow-dialog .dialog-body { min-height: 0; padding: 18px var(--dialog-gutter); overflow: auto; }
+.workflow-dialog .dialog-form { display: flex; flex-direction: column; min-height: 0; }
+.workflow-dialog .dialog-fields { display: grid; gap: 14px; min-width: 0; margin: 0; border: 0; padding: 0; }
+.workflow-dialog .dialog-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.workflow-dialog .field { width: 100%; font-weight: 600; gap: 6px; min-width: 0; }
+.workflow-dialog .field :is(input, select, textarea) {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    padding: 8px 10px;
+    border: 1px solid #b9c5d6;
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--ink);
+    font: 400 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.workflow-dialog textarea { min-height: 80px; resize: vertical; }
+dialog.workflow-dialog .dialog-footer {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px var(--dialog-gutter);
+    border-top: 1px solid var(--line);
+    background: var(--hover);
+}
+.workflow-dialog .dialog-footer .button { min-height: 40px; }
+.workflow-dialog .message { margin: 0; }
+.workflow-dialog .dialog-footer .button.danger { background: #9c332c; border-color: #9c332c; color: white; }
+.workflow-dialog .dialog-footer .button.danger:hover:not(:disabled) { background: #832b26; }
+.workflow-dialog .dialog-close { flex: 0 0 auto; min-width: 36px; min-height: 36px; padding: 0; }
+.workflow-dialog .dialog-close .symbol { width: auto; }
+.workflow-dialog .dialog-table { min-width: 0; table-layout: auto; font-variant-numeric: tabular-nums; }
+dialog.workflow-dialog .dialog-table-body { padding: 0; }
+.workflow-dialog .dialog-table :is(th, td) { padding: 11px 12px; }
+.workflow-dialog .dialog-table th { border-top: 0; }
+.workflow-dialog .dialog-table :is(th, td):first-child { padding-left: var(--dialog-gutter); }
+.workflow-dialog .dialog-table :is(th, td):last-child { padding-right: var(--dialog-gutter); }
+.workflow-dialog .dialog-table .row-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.workflow-dialog .row-actions .button { min-height: 36px; padding-inline: 8px; }
+.workflow-dialog .row-actions .quiet-danger { color: #913b30; }
+.workflow-dialog .cell-label { display: none; }
+.workflow-dialog [data-status="active"] { color: #216b50; }
+.workflow-dialog [data-status="upcoming"] { color: var(--accent); }
+.workflow-dialog .dialog-table-notice { margin: 12px var(--dialog-gutter); }
+.workflow-dialog .dialog-footer .map-center { margin-inline-end: auto; }
+
+@media (max-width: 680px) {
+    dialog.workflow-dialog { --dialog-gutter: 16px; }
+    .workflow-dialog .dialog-table, .workflow-dialog .dialog-table tbody { display: block; }
+    .workflow-dialog .dialog-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .workflow-dialog .dialog-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; border-bottom: 1px solid var(--line); padding: 14px var(--dialog-gutter); }
+    .workflow-dialog .dialog-table tr:last-child { border-bottom: 0; }
+    .workflow-dialog .dialog-table tr td { padding: 0 !important; border: 0; min-width: 0; }
+    .workflow-dialog .dialog-table .period-cell, .workflow-dialog .dialog-table .actions-cell, .workflow-dialog .dialog-table .table-message { grid-column: 1 / -1; }
+    .workflow-dialog .dialog-table .table-message { text-align: left; }
+    .workflow-dialog .dialog-table .row-actions { justify-content: flex-start; }
+    .workflow-dialog .cell-label { display: block; color: var(--muted); font-size: 12px; }
+    .workflow-dialog .dialog-table .status { white-space: normal; }
+}
+@media (max-width: 440px) {
+    .workflow-dialog .dialog-pair { grid-template-columns: minmax(0, 1fr); }
+    .workflow-dialog .dialog-footer .button { min-height: 44px; }
+}
+.workflow-dialog .dialog-conflicts { margin: 0; padding-left: 20px; }
+.workflow-dialog .dialog-conflicts li + li { margin-top: 8px; }
+.workflow-dialog .workshop-location-actions { flex-wrap: wrap; margin-top: 6px; }
+
+.service-map-panel { margin-bottom: 16px; }
+.service-map-panel .panel-heading, .service-map-actions { flex-wrap: wrap; }
+.service-map-panel #map { height: clamp(300px, 44dvh, 520px); }
+dialog.service-map-dialog { --dialog-width: 1440px; }
+.service-map-dialog #map { height: min(78dvh, 850px); border: 0; border-radius: 0; }
+.service-map-popup-action { margin-top: 8px; font-weight: 650; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 600px) {
+    .service-map-panel #map { height: 320px; }
+}

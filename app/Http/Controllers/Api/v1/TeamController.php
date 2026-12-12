@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\v1;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Team;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class TeamController extends Controller
 {
@@ -45,19 +47,22 @@ class TeamController extends Controller
 
     public function destroy($id)
     {
-        $team = Team::findOrFail($id);
-        $team->delete();
+        DB::transaction(function () use ($id) {
+            $team = Team::query()->lockForUpdate()->findOrFail($id);
+            abort_if($team->jobs()->whereIn('status', ['pending', 'in-route', 'in-progress', 'paused'])->exists(),
+                409, 'Reassign or finish this team’s open jobs before deleting it.');
+            $team->delete();
+        }, 3);
         return response()->json(['message' => 'Team deleted successfully']);
     }
 
     public function syncMembers(Request $request, $id)
     {
-        $team = Team::findOrFail($id);
-
+        $technician = Rule::exists('users', 'id')->where('role', 'technician');
         $validated = $request->validate([
-            'leader_id' => 'required|exists:users,id',
+            'leader_id' => ['required', 'integer', $technician],
             'member_ids' => 'array',
-            'member_ids.*' => 'exists:users,id',
+            'member_ids.*' => ['integer', $technician],
         ]);
 
         $syncData = [];
@@ -74,7 +79,18 @@ class TeamController extends Controller
             }
         }
 
-        $team->members()->sync($syncData);
+        $team = DB::transaction(function () use ($id, $syncData) {
+            $team = Team::query()->lockForUpdate()->findOrFail($id);
+            $activeJobs = $team->jobs()->whereIn('status', ['in-route', 'in-progress', 'paused']);
+            $currentRoster = $team->members()->get()->mapWithKeys(
+                fn ($member) => [$member->id => ['is_leader' => (bool) $member->pivot->is_leader]],
+            )->all();
+            abort_if($currentRoster != $syncData && $activeJobs->exists(),
+                409, 'Finish the team’s active jobs before changing its roster or leader.');
+            $team->members()->sync($syncData);
+
+            return $team;
+        }, 3);
 
         return response()->json([
             'message' => 'Team members synced successfully',

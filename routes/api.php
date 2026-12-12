@@ -28,10 +28,12 @@ Route::prefix('v1')->group(function () {
         
         Route::post('jobs', [AdminController::class, 'createJob']);
         Route::get('jobs', [AdminController::class, 'listJobs']);
+        Route::patch('jobs/{job}/dispatch', [AdminController::class, 'correctDispatch']);
         Route::get('jobs/{job}/photos', [\App\Http\Controllers\Api\V1\JobPhotoController::class, 'index']);
         Route::get('jobs/{job}/photos/{photo}', [\App\Http\Controllers\Api\V1\JobPhotoController::class, 'show']);
         
         Route::get('logs/time-tracking', [AdminController::class, 'listTimeTrackingLogs']);
+        Route::post('logs/time-tracking/{timeLog}/close-missed-checkout', [AdminController::class, 'closeMissedCheckout']);
         Route::post('logs/time-tracking/{id}/override', [AdminController::class, 'overrideTimeLog']);
         
         Route::get('leaves', [\App\Http\Controllers\Api\V1\LeaveRequestController::class, 'index']);
@@ -43,6 +45,9 @@ Route::prefix('v1')->group(function () {
 
         // Workshops
         Route::apiResource('workshops', \App\Http\Controllers\Api\V1\WorkshopController::class);
+        Route::get('workshops/{workshop}/allocations', [\App\Http\Controllers\Api\V1\WorkshopController::class, 'allocations']);
+        Route::patch('workshops/{workshop}/allocations/{allocation}', [\App\Http\Controllers\Api\V1\WorkshopController::class, 'updateAllocation']);
+        Route::post('workshops/{workshop}/allocations/{allocation}/cancel', [\App\Http\Controllers\Api\V1\WorkshopController::class, 'cancelAllocation']);
         Route::post('workshops/allocate', [\App\Http\Controllers\Api\V1\WorkshopController::class, 'allocate']);
     });
 

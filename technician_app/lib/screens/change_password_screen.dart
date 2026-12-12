@@ -122,7 +122,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     return TextFormField(
       controller: controller,
       obscureText: obscure,
-      style: const TextStyle(color: Colors.white),
+      style: const TextStyle(color: AppTheme.textOnSurface),
       validator:
           validator ??
           (val) => val == null || val.isEmpty ? 'Required field' : null,
@@ -131,7 +131,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         suffixIcon: IconButton(
           icon: Icon(
             obscure ? Icons.visibility_off : Icons.visibility,
-            color: Colors.white54,
+            color: AppTheme.textOutline,
           ),
           onPressed: onToggle,
         ),

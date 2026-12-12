@@ -42,7 +42,7 @@
                     <th scope="col" class="p-4 text-[11px] text-on-surface-variant">Client Address</th>
                     <th scope="col" class="p-4 text-[11px] text-on-surface-variant">In-Time</th>
                     <th scope="col" class="p-4 text-[11px] text-on-surface-variant">Out-Time</th>
-                    <th scope="col" class="p-4 text-[11px] text-on-surface-variant text-right">Reg Hours</th>
+                    <th scope="col" class="p-4 text-[11px] text-on-surface-variant text-right">Worked / regular</th>
                     <th scope="col" class="p-4 text-[11px] text-secondary text-right">Credited OT</th>
                     <th scope="col" class="p-4 text-[11px] text-on-surface-variant">Audit Status</th>
                 </tr>
@@ -85,20 +85,43 @@
         </ul>
     </div>
 </div>
-<dialog id="overtimeDialog" class="admin-dialog" aria-labelledby="overtimeTitle">
-    <div class="dialog-heading border-b border-outline-variant">
-        <h2 id="overtimeTitle">Adjust overtime</h2>
-        <p class="secondary" id="overtimeContext"></p>
+<dialog id="overtimeDialog" class="workflow-dialog" aria-labelledby="overtimeTitle" aria-describedby="overtimeContext">
+    <div class="dialog-heading">
+        <div><h2 id="overtimeTitle">Adjust overtime</h2><p class="secondary" id="overtimeContext"></p></div>
+        @include('dispatch.dialog-close')
     </div>
-    <form id="overtimeForm" class="dialog-body space-y-4">
-        <label class="field">Overtime hours
-            <input id="overtimeHours" name="ot_hours" type="number" min="0" step="0.01" required>
-        </label>
-        <p class="secondary">Set this to 0 to remove credited OT. Worked hours are preserved and the weekly cap still applies.</p>
-        <p id="overtimeError" class="message" role="alert" hidden></p>
-        <div class="actions justify-end">
-            <button class="button" type="button" id="cancelOvertime">Cancel</button>
-            <button class="button primary" type="submit" id="saveOvertime">Save hours</button>
+    <form id="overtimeForm" class="dialog-form">
+        <div class="dialog-body dialog-fields">
+            <label class="field">Credited overtime hours
+                <input id="overtimeHours" name="ot_hours" type="number" min="0" step="0.01" required aria-describedby="overtime-help">
+            </label>
+            <p class="secondary" id="overtime-help">Enter 0 to remove credited overtime. Worked hours are preserved and the weekly cap still applies.</p>
+            <p id="overtimeError" class="message" role="alert" hidden></p>
+        </div>
+        <div class="dialog-footer">
+            <button class="button" type="button" id="cancelOvertime">Back</button>
+            <button class="button primary" type="submit" id="saveOvertime">Save overtime</button>
+        </div>
+    </form>
+</dialog>
+<dialog id="close-missed-checkout" class="workflow-dialog" aria-labelledby="missed-checkout-title" aria-describedby="missed-checkout-context">
+    <div class="dialog-heading">
+        <div><h2 id="missed-checkout-title">Close missed checkout</h2><p id="missed-checkout-context" class="secondary"></p></div>
+        @include('dispatch.dialog-close')
+    </div>
+    <form class="dialog-form" id="missed-checkout-form">
+        <div class="dialog-body dialog-fields">
+            <p class="secondary">Times are shown in Sri Lanka time.</p>
+            <div class="dialog-fields dialog-pair">
+                <label class="field">Check-in<input type="datetime-local" name="check_in" step="1"></label>
+                <label class="field">Checkout<input type="datetime-local" name="check_out" required></label>
+            </div>
+            <label class="field">Correction reason<textarea name="reason" required maxlength="500"></textarea></label>
+            <p class="message" role="alert" id="missed-checkout-error" hidden></p>
+        </div>
+        <div class="dialog-footer">
+            <button class="button" id="cancel-missed-checkout" type="button">Back</button>
+            <button class="button primary" type="submit">Close time log</button>
         </div>
     </form>
 </dialog>
@@ -153,6 +176,13 @@
         select.value = currentVal;
     }
 
+    const workDateFormat = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Colombo', year: 'numeric', month: '2-digit', day: '2-digit',
+    });
+    const workTimeFormat = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Colombo', hour: '2-digit', minute: '2-digit', hour12: false,
+    });
+
     function renderLogs(logs) {
         const tbody = document.getElementById('logsTableBody');
         const reviewList = document.getElementById('manualReviewList');
@@ -177,9 +207,9 @@
             const techName = log.technician ? log.technician.name : 'Unknown';
             const clientAddress = log.job ? log.job.serviceAddress : 'Unknown Address';
 
-            const logDate = log.checkInTime ? new Date(log.checkInTime).toLocaleDateString() : 'N/A';
-            const checkIn = log.checkInTime ? new Date(log.checkInTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : 'N/A';
-            const checkOut = log.checkOutTime ? new Date(log.checkOutTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : 'N/A';
+            const logDate = log.checkInTime ? workDateFormat.format(new Date(log.checkInTime)) : 'N/A';
+            const checkIn = log.checkInTime ? workTimeFormat.format(new Date(log.checkInTime)) : 'N/A';
+            const checkOut = log.checkOutTime ? workTimeFormat.format(new Date(log.checkOutTime)) : 'N/A';
             const hoursVal = log.regularHours !== null ? parseFloat(log.regularHours) : 0;
             const otHoursVal = log.otHours !== null ? parseFloat(log.otHours) : 0;
             totalHours += Number(log.totalHours ?? (hoursVal + otHoursVal));
@@ -213,24 +243,27 @@
 
             return `
                 <tr class="hover:bg-white/[0.02] transition-colors">
-                    <td class="p-4 text-on-surface">${logDate}</td>
+                    <td class="p-4 whitespace-nowrap text-on-surface">${logDate}</td>
                     <td class="p-4">
                         <div class="flex items-center gap-2">
                             <div class="h-8 w-8 rounded-md overflow-hidden bg-surface-container-low text-primary flex items-center justify-center font-bold text-xs border border-outline-variant">${escapeHtml(techName.substring(0, 2).toUpperCase())}</div>
                             <span class="font-medium text-on-surface">${escapeHtml(techName)}</span>
                         </div>
                     </td>
-                    <td class="p-4 text-secondary-fixed-dim font-bold">#JOB-${log.jobId}</td>
+                    <td class="p-4 whitespace-nowrap text-secondary-fixed-dim font-bold">#JOB-${log.jobId}</td>
                     <td class="p-4 text-on-surface-variant max-w-[200px] truncate" title="${escapeHtml(clientAddress)}">${escapeHtml(clientAddress)}</td>
                     <td class="p-4 text-body-sm">${checkIn}</td>
                     <td class="p-4 text-body-sm">${checkOut}</td>
-                    <td class="p-4 font-bold text-right text-on-surface">${regHoursDisplay}</td>
+                    <td class="p-4 text-right text-on-surface">
+                        ${log.totalHours == null ? 'Active' : `<strong>${Number(log.totalHours).toFixed(2)} hrs worked</strong><span class="secondary block">${regHoursDisplay} regular</span>`}
+                    </td>
                     <td class="p-4 text-right text-on-surface">
                         ${otHoursDisplay}
-                        ${log.cappedOtHours > 0 ? `<span class="secondary">${Number(log.cappedOtHours).toFixed(2)} hrs capped</span>` : ''}
+                        ${log.cappedOtHours > 0 ? `<span class="secondary">${Number(log.cappedOtHours).toFixed(2)} h capped automatically</span>` : ''}
                         ${log.poyaHours > 0 ? '<span class="secondary">Includes Poya work</span>' : ''}
                         ${log.isManualOverride ? '<span class="secondary">Adjusted</span>' : ''}
-                        ${log.checkOutTime ? `<button type="button" class="button" data-overtime-id="${escapeHtml(String(log.id))}">Adjust</button>` : ''}
+                        ${log.checkOutTime ? `<button type="button" class="button" data-overtime-id="${escapeHtml(String(log.id))}">Adjust</button>`
+                            : `<button type="button" class="button" data-close-log="${escapeHtml(String(log.id))}">Close missed checkout</button>`}
                     </td>
                     <td class="p-4">${securityStatus}</td>
                 </tr>
@@ -314,6 +347,59 @@
         }
     });
 
+    const closeDialog = document.getElementById('close-missed-checkout');
+    const closeForm = document.getElementById('missed-checkout-form');
+    const closeError = document.getElementById('missed-checkout-error');
+    let closingLog;
+    let initialCheckIn;
+
+    document.getElementById('logsTableBody').addEventListener('click', event => {
+        const button = event.target.closest('[data-close-log]');
+        if (!button) return;
+        closingLog = allLogs.find(log => String(log.id) === button.dataset.closeLog);
+        if (!closingLog) return;
+        closeForm.reset();
+        closeError.hidden = true;
+        initialCheckIn = Dispatch.toScheduleInput(new Date(closingLog.checkInTime));
+        closeForm.elements.check_in.value = initialCheckIn;
+        document.getElementById('missed-checkout-context').textContent =
+            (closingLog.technician?.name ?? 'Technician') + ' · Job #' + closingLog.jobId;
+        Dispatch.openDialog('close-missed-checkout');
+    });
+    document.getElementById('cancel-missed-checkout').addEventListener('click', () => closeDialog.close());
+    closeForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const submit = closeForm.querySelector('[type="submit"]');
+        submit.disabled = true;
+        closeError.hidden = true;
+        const log = closingLog;
+        const data = {
+            check_out: closeForm.elements.check_out.value + '+05:30',
+            reason: closeForm.elements.reason.value.trim(),
+        };
+        const checkIn = closeForm.elements.check_in.value;
+        if (checkIn && checkIn !== initialCheckIn) data.check_in = checkIn + '+05:30';
+        try {
+            const response = await fetch(`/api/v1/admin/logs/time-tracking/${log.id}/close-missed-checkout`, {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${localStorage.getItem('api_token')}`,
+                    Accept: 'application/json', 'Content-Type': 'application/json' },
+                body: JSON.stringify(data),
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(Object.values(result.errors ?? {})[0]?.[0] || result.message);
+            Object.assign(log, result.timeLog);
+            closeDialog.close();
+            applyFilters();
+            document.getElementById('overtimeStatus').textContent = 'Missed checkout recorded.';
+        } catch (error) {
+            closeError.textContent = error.message || 'Could not close the time log.';
+            closeError.hidden = false;
+        } finally {
+            submit.disabled = false;
+        }
+    });
+
     function updateStats(totalHours, totalOtHours, tamperCount, compliance) {
         document.getElementById('totalHoursText').innerText = totalHours.toFixed(1);
         document.getElementById('totalOtHoursText').innerText = totalOtHours.toFixed(1);
@@ -331,7 +417,7 @@
 
         if (dateVal) {
             filtered = filtered.filter(log => {
-                const logDate = log.checkInTime ? log.checkInTime.split('T')[0] : '';
+                const logDate = log.checkInTime ? workDateFormat.format(new Date(log.checkInTime)) : '';
                 return logDate === dateVal;
             });
         }

@@ -50,13 +50,19 @@ class TechnicianController extends Controller
         }
 
         $userId = $request->user()->id;
-        if ($job->assigned_to !== $userId && ! $job->team?->members->contains($userId)) {
+        $currentlyAssigned = $job->assigned_to === $userId || $job->team?->members->contains($userId);
+        if (! $currentlyAssigned && ! $job->timeLogs()->where('technician_id', $userId)->exists()) {
             return response()->json([
                 'message' => 'Forbidden: This job is not assigned to you.'
             ], 403);
         }
 
-        $job->load(['technician', 'team.members', 'timeLogs']);
+        $job->load([
+            'technician', 'team.members',
+            'sessions' => fn ($query) => $query->latest('id')->limit(1),
+            'timeLogs' => fn ($query) => $query->when(! $currentlyAssigned,
+                fn ($logs) => $logs->where('technician_id', $userId)),
+        ]);
 
         return new JobResource($job);
     }
@@ -139,7 +145,8 @@ class TechnicianController extends Controller
 
         $job = DB::transaction(function () use ($job, $user, $coordinates) {
             $job = Job::query()->lockForUpdate()->findOrFail($job->id);
-            abort_unless($job->status === 'pending', 409, 'The job is already in progress.');
+            abort_unless($job->status === 'pending', 409, 'This job is no longer pending.');
+            abort_unless($job->assigned_to === $user->id || $job->team?->members->contains($user->id), 403);
             $job->update([
                 'status' => 'in-route',
                 'accepted_at' => $job->accepted_at ?? now(),
@@ -208,7 +215,8 @@ class TechnicianController extends Controller
 
         $timeLog = DB::transaction(function () use ($job, $user, $validated, $serverTime, $tamperFlag, $isTeamMember) {
             $job = Job::query()->lockForUpdate()->findOrFail($job->id);
-            abort_if(in_array($job->status, ['paused', 'completed'], true), 409, 'This job is paused or completed.');
+            abort_unless(in_array($job->status, ['pending', 'in-route', 'in-progress'], true), 409, 'This job cannot be checked into in its current state.');
+            abort_unless($job->assigned_to === $user->id || $job->team?->members->contains($user->id), 403);
 
             // Check in current user (Leader / Technician)
             $timeLog = $this->timeLogRepository->createCheckIn($job->id, $user->id, [
@@ -270,7 +278,7 @@ class TechnicianController extends Controller
         $isAssignedDirectly = $job->assigned_to === $user->id;
         $isTeamMember = $job->team_id && $job->team->members->contains($user->id);
 
-        if (!$isAssignedDirectly && !$isTeamMember) {
+        if (!$isAssignedDirectly && !$isTeamMember && ! $this->timeLogRepository->getActiveLogForJob($job->id, $user->id)) {
             return response()->json([
                 'message' => 'Forbidden: This job is not assigned to you or your team.'
             ], 403);
@@ -328,7 +336,7 @@ class TechnicianController extends Controller
             if ($isTeamMember && $job->team->leader() && $job->team->leader()->id === $user->id) {
                 $selectedIds = $validated['member_ids'] ?? [];
                 foreach ($job->team->members as $member) {
-                    if ($member->id !== $user->id && (empty($selectedIds) || in_array($member->id, $selectedIds))) {
+                    if ($member->id !== $user->id && in_array($member->id, $selectedIds)) {
                         $memberLog = $this->timeLogRepository->getActiveLogForJob($job->id, $member->id);
                         if ($memberLog) {
                             $checkoutUserLog($member->id, $memberLog, $memberLog->device_tamper_flag || $variance > 300);

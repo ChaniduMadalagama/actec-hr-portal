@@ -14,6 +14,29 @@
     <div><dt>Completed jobs</dt><dd id="completedJobsCount">–</dd></div>
     <div><dt>Technicians on duty</dt><dd id="onDutyTechsCount">–</dd></div>
 </dl>
+<section class="panel service-map-panel" aria-labelledby="map-heading">
+    <div class="panel-heading">
+        <div><h2 id="map-heading">Service map</h2><p id="map-site-count">Open job sites</p></div>
+        <div class="actions service-map-actions">
+            <button type="button" class="button" id="fit-service-map" disabled>Show all sites</button>
+            <button type="button" class="button primary" id="expand-service-map" aria-haspopup="dialog" disabled>Expand map</button>
+        </div>
+    </div>
+    <div id="service-map-preview">
+        <div id="map" role="region" aria-label="Map of open job sites"></div>
+    </div>
+    <p id="map-note" class="map-note" role="status" hidden></p>
+</section>
+<dialog id="service-map-dialog" class="workflow-dialog service-map-dialog" aria-labelledby="expanded-map-heading">
+    <div class="dialog-heading">
+        <h2 id="expanded-map-heading">Service map</h2>
+        <div class="actions service-map-actions">
+            <button type="button" class="button" id="fit-expanded-map" disabled>Show all sites</button>
+            @include('dispatch.dialog-close')
+        </div>
+    </div>
+    <div id="expanded-map-viewport"></div>
+</dialog>
 <div class="overview-grid">
     <section class="panel" aria-labelledby="queue-heading">
         <div class="panel-heading">
@@ -36,17 +59,10 @@
             <div class="actions"><span class="updated" id="last-updated"></span><button type="button" class="button" id="refresh-overview">Refresh</button></div>
         </div>
     </section>
-    <div class="side-panels">
-        <section class="panel" aria-labelledby="breakdown-heading">
-            <div class="panel-heading"><div><h2 id="breakdown-heading">Jobs by status</h2><p>All service jobs</p></div></div>
-            <ul class="breakdown" id="status-breakdown"><li>Loading…</li></ul>
-        </section>
-        <section class="panel" aria-labelledby="map-heading">
-            <div class="panel-heading"><div><h2 id="map-heading">Service map</h2><p>Open job sites</p></div></div>
-            <div id="map" aria-label="Map of open job sites"></div>
-            <p id="map-note" class="map-note" hidden></p>
-        </section>
-    </div>
+    <section class="panel" aria-labelledby="breakdown-heading">
+        <div class="panel-heading"><div><h2 id="breakdown-heading">Jobs by status</h2><p>All service jobs</p></div></div>
+        <ul class="breakdown" id="status-breakdown"><li>Loading…</li></ul>
+    </section>
 </div>
 @endsection
 

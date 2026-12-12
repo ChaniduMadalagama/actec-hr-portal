@@ -112,7 +112,7 @@ class _AdminOtLogsTabState extends State<AdminOtLogsTab> {
                         const SizedBox(height: 16),
                         const Text(
                           'No logs recorded today',
-                          style: TextStyle(color: Colors.white70),
+                          style: TextStyle(color: AppTheme.textOutline),
                         ),
                       ],
                     ),
@@ -140,7 +140,7 @@ class _AdminOtLogsTabState extends State<AdminOtLogsTab> {
                                     Text(
                                       summary['name'],
                                       style: const TextStyle(
-                                        color: Colors.white,
+                                        color: AppTheme.textOnSurface,
                                         fontSize: 16,
                                         fontWeight: FontWeight.bold,
                                       ),
@@ -188,7 +188,7 @@ class _AdminOtLogsTabState extends State<AdminOtLogsTab> {
                                       icon: Icons.work_outline,
                                       label: 'Regular Hrs',
                                       value: totalReg.toStringAsFixed(1),
-                                      color: Colors.blueAccent,
+                                      color: AppTheme.secondaryAccent,
                                     ),
                                     Container(
                                       height: 40,
@@ -232,7 +232,7 @@ class _AdminOtLogsTabState extends State<AdminOtLogsTab> {
             const SizedBox(width: 6),
             Text(
               label,
-              style: const TextStyle(color: Colors.white70, fontSize: 12),
+              style: const TextStyle(color: AppTheme.textOutline, fontSize: 12),
             ),
           ],
         ),

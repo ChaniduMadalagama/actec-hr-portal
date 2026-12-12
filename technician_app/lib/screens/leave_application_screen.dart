@@ -152,13 +152,13 @@ class _LeaveApplicationScreenState extends State<LeaveApplicationScreen> {
                     decoration: InputDecoration(
                       labelText: 'Leave Type',
                       filled: true,
-                      fillColor: Colors.black26,
+                      fillColor: AppTheme.surface,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(AppTheme.radius),
                         borderSide: BorderSide.none,
                       ),
                     ),
-                    style: const TextStyle(color: Colors.white),
+                    style: const TextStyle(color: AppTheme.textOnSurface),
                     items: const [
                       DropdownMenuItem(
                         value: 'annual',
@@ -190,8 +190,8 @@ class _LeaveApplicationScreenState extends State<LeaveApplicationScreen> {
                                   )[0],
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.black26,
-                            foregroundColor: Colors.white,
+                            backgroundColor: AppTheme.surface,
+                            foregroundColor: AppTheme.textOnSurface,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(
                                 AppTheme.radius,
@@ -211,8 +211,8 @@ class _LeaveApplicationScreenState extends State<LeaveApplicationScreen> {
                                 : _endDate!.toLocal().toString().split(' ')[0],
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.black26,
-                            foregroundColor: Colors.white,
+                            backgroundColor: AppTheme.surface,
+                            foregroundColor: AppTheme.textOnSurface,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(
                                 AppTheme.radius,
@@ -227,11 +227,11 @@ class _LeaveApplicationScreenState extends State<LeaveApplicationScreen> {
                   TextFormField(
                     controller: _reasonController,
                     maxLines: 3,
-                    style: const TextStyle(color: Colors.white),
+                    style: const TextStyle(color: AppTheme.textOnSurface),
                     decoration: InputDecoration(
                       labelText: 'Reason (Optional)',
                       filled: true,
-                      fillColor: Colors.black26,
+                      fillColor: AppTheme.surface,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(AppTheme.radius),
                         borderSide: BorderSide.none,
@@ -251,7 +251,9 @@ class _LeaveApplicationScreenState extends State<LeaveApplicationScreen> {
                         ),
                       ),
                       child: _isLoading
-                          ? const CircularProgressIndicator(color: Colors.white)
+                          ? const CircularProgressIndicator(
+                              color: AppTheme.textOnSurface,
+                            )
                           : const Text(
                               'Submit request',
                               style: TextStyle(fontWeight: FontWeight.bold),
@@ -285,7 +287,7 @@ class _LeaveApplicationScreenState extends State<LeaveApplicationScreen> {
                         Text(
                           leave['leave_type'].toString().toUpperCase(),
                           style: const TextStyle(
-                            color: Colors.white,
+                            color: AppTheme.textOnSurface,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -295,7 +297,7 @@ class _LeaveApplicationScreenState extends State<LeaveApplicationScreen> {
                     const SizedBox(height: 8),
                     Text(
                       '${leave['start_date']} to ${leave['end_date']}',
-                      style: const TextStyle(color: Colors.white70),
+                      style: const TextStyle(color: AppTheme.textOutline),
                     ),
                     if (leave['admin_notes'] != null) ...[
                       const SizedBox(height: 8),

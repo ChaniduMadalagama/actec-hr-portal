@@ -7,6 +7,10 @@
     const breakdown = document.querySelector('#status-breakdown');
     const mapNote = document.querySelector('#map-note');
     const mapElement = document.querySelector('#map');
+    const siteCount = document.querySelector('#map-site-count');
+    const mapDialog = document.querySelector('#service-map-dialog');
+    const expandMap = document.querySelector('#expand-service-map');
+    const fitButtons = [...document.querySelectorAll('#fit-service-map, #fit-expanded-map')];
     const updated = document.querySelector('#last-updated');
     const formatTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
     const origin = [6.9271, 79.8612];
@@ -17,7 +21,8 @@
     let siteSignature;
 
     if (window.L) {
-        map = L.map(mapElement).setView(origin, 12);
+        map = L.map(mapElement, { scrollWheelZoom: false }).setView(origin, 12);
+        expandMap.disabled = false;
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -32,26 +37,61 @@
         mapNote.textContent = 'The map is unavailable. Service jobs are listed in the queue.';
     }
 
+    function fitSites() {
+        const bounds = pins?.getBounds();
+        if (bounds?.isValid()) map.fitBounds(bounds, { padding: [32, 32], maxZoom: 16, animate: false });
+    }
+
+    for (const button of fitButtons) button.addEventListener('click', fitSites);
+    expandMap.addEventListener('click', () => {
+        mapDialog.showModal();
+        document.querySelector('#expanded-map-viewport').append(mapElement);
+        map.invalidateSize({ pan: false });
+    });
+    mapDialog.addEventListener('close', () => {
+        document.querySelector('#service-map-preview').append(mapElement);
+        map.invalidateSize({ pan: false });
+    });
+
+    const directionsUrl = (lat, lng) =>
+        'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(`${lat},${lng}`);
+
+    function siteCoordinates(job) {
+        if (job.latitude == null || job.longitude == null || job.latitude === '' || job.longitude === '') return null;
+        const lat = Number(job.latitude);
+        const lng = Number(job.longitude);
+        return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+            ? [lat, lng] : null;
+    }
+
     function renderQueue() {
         if (!openJobs) return;
         const query = search.value.trim().toLowerCase();
         const filtered = openJobs.filter(job => matches(job, query));
         document.querySelector('#queue-results').textContent = `${filtered.length} open ${filtered.length === 1 ? 'job' : 'jobs'}`;
-        tbody.innerHTML = filtered.length ? filtered.map(job => `
+        tbody.innerHTML = filtered.length ? filtered.map(job => {
+            const coords = siteCoordinates(job);
+            return `
             <tr>
                 <td class="record-id">#JOB-${escape(job.id)}</td>
-                <td><strong>${escape(job.clientName || 'Unknown client')}</strong></td>
+                <td><strong>${escape(job.clientName || 'Unknown client')}</strong>
+                    ${coords ? `<a class="secondary" href="${directionsUrl(...coords)}" target="_blank" rel="noopener" aria-label="Directions for job #${escape(job.id)} (opens in a new tab)">Directions</a>` : ''}
+                </td>
                 <td>${escape(job.technician?.name || 'Unassigned')}</td>
                 <td>${status(job.status)}</td>
                 <td class="schedule">${schedule(job.scheduledAt)}</td>
-            </tr>`).join('') : rowMessage(5, query ? 'No open jobs match your search.' : 'No open service jobs.');
+            </tr>`;
+        }).join('') : rowMessage(5, query ? 'No open jobs match your search.' : 'No open service jobs.');
     }
 
     function renderMap(jobs) {
+        const sites = jobs.flatMap(job => {
+            const coords = siteCoordinates(job);
+            return coords ? [{ job, lat: coords[0], lng: coords[1] }] : [];
+        });
+        siteCount.textContent = `${sites.length} of ${jobs.length} open job sites mapped`;
         if (!map) return;
-        const sites = jobs.filter(job => job.latitude && job.longitude).map(job => ({
-            job, lat: Number(job.latitude), lng: Number(job.longitude),
-        })).filter(({ lat, lng }) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180);
+        for (const button of fitButtons) button.disabled = sites.length === 0;
         const signature = JSON.stringify(sites.map(({ job, lat, lng }) => [job.id, lat, lng, job.status, job.clientName, job.serviceAddress, job.technician?.name]));
         if (signature === siteSignature) return;
         siteSignature = signature;
@@ -61,9 +101,10 @@
                 <strong>#JOB-${escape(job.id)} · ${escape(job.clientName)}</strong><br>
                 ${escape(job.serviceAddress)}<br>
                 ${escape(job.technician?.name || 'Unassigned')}<br>${status(job.status)}
+                <div class="service-map-popup-action"><a href="${directionsUrl(lat, lng)}" target="_blank" rel="noopener">Get directions<span class="visually-hidden"> (opens in a new tab)</span></a></div>
             `).addTo(pins);
         }
-        if (sites.length) map.fitBounds(pins.getBounds(), { padding: [24, 24], maxZoom: 15 });
+        if (sites.length) fitSites();
         else map.setView(origin, 12);
     }
 
@@ -84,7 +125,7 @@
                 <span class="bar-track" aria-hidden="true"><span data-status="${key}" style="width:${jobs.length ? count / jobs.length * 100 : 0}%"></span></span>
                 <strong>${count}</strong>
             </li>`).join('');
-        openJobs = jobs.filter(job => job.status !== 'completed');
+        openJobs = jobs.filter(job => ['pending', 'in-route', 'in-progress', 'paused'].includes(job.status));
         renderQueue();
         renderMap(openJobs);
         updated.textContent = `Updated ${formatTime.format(new Date())}`;

@@ -4,6 +4,15 @@ namespace App\Http\Controllers\Api\v1;
 
 use App\Http\Controllers\Controller;
 use App\Services\OvertimeCalculator;
+use App\Services\StaffingAvailability;
+use App\Models\Team;
+use App\Models\Job;
+use App\Models\TimeLog;
+use App\Models\User;
+use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Hash;
@@ -73,7 +82,7 @@ class AdminController extends Controller
     /**
      * Create a new repair job.
      */
-    public function createJob(Request $request)
+    public function createJob(Request $request, StaffingAvailability $availability)
     {
         $validated = $request->validate([
             'clientName' => 'required|string|max:255',
@@ -89,6 +98,16 @@ class AdminController extends Controller
             'category' => 'nullable|string|max:100',
         ]);
 
+        $staff = empty($validated['teamId'])
+            ? []
+            : Team::findOrFail($validated['teamId'])->members()->pluck('users.id')->all();
+        if (! empty($validated['assignedTo'])) {
+            $staff[] = $validated['assignedTo'];
+        }
+        $scheduled = CarbonImmutable::parse($validated['scheduledAt'], 'Asia/Colombo')->setTimezone('Asia/Colombo');
+        $day = $scheduled->toDateString();
+        $availability->confirm(array_unique($staff), $day, $day, $request->boolean('confirm_conflicts'));
+
         // Convert key names from camelCase (API request payload) to snake_case (DB columns)
         $job = $this->jobRepository->create([
             'client_name' => $validated['clientName'],
@@ -99,7 +118,7 @@ class AdminController extends Controller
             'issue_description' => $validated['issueDescription'],
             'assigned_to' => $validated['assignedTo'] ?? null,
             'team_id' => $validated['teamId'] ?? null,
-            'scheduled_at' => $validated['scheduledAt'],
+            'scheduled_at' => $scheduled->utc(),
             'status' => 'pending',
             'job_type' => $validated['jobType'] ?? 'personal',
             'category' => $validated['category'] ?? null,
@@ -108,6 +127,56 @@ class AdminController extends Controller
         $job->load(['technician', 'team']);
 
         return response()->json(new JobResource($job), 201);
+    }
+
+    public function correctDispatch(Request $request, Job $job, StaffingAvailability $availability)
+    {
+        $data = $request->validate([
+            'action' => 'required|in:update,cancel',
+            'reason' => 'required|string|max:500',
+            'scheduledAt' => 'required_if:action,update|date',
+            'assignedTo' => ['nullable', 'prohibits:teamId', Rule::exists('users', 'id')->where('role', 'technician')],
+            'teamId' => 'nullable|exists:teams,id',
+        ]);
+
+        $updatedJob = DB::transaction(function () use ($job, $request, $data, $availability) {
+            $job = Job::query()->lockForUpdate()->findOrFail($job->id);
+            abort_unless($job->status === 'pending' && ! $job->timeLogs()->exists(), 409,
+                'Only pending jobs without check-ins can be changed here.');
+            $fields = ['assigned_to', 'team_id', 'scheduled_at', 'status', 'accepted_at', 'accepted_by'];
+            $previous = $job->only($fields);
+
+            if ($data['action'] === 'cancel') {
+                $job->status = 'cancelled';
+            } else {
+                $assignedTo = $data['assignedTo'] ?? null;
+                $teamId = $data['teamId'] ?? null;
+                $staff = $teamId ? Team::findOrFail($teamId)->members()->pluck('users.id')->all() : array_filter([$assignedTo]);
+                $scheduled = CarbonImmutable::parse($data['scheduledAt'], 'Asia/Colombo')->setTimezone('Asia/Colombo');
+                $day = $scheduled->toDateString();
+                $availability->confirm($staff, $day, $day, $request->boolean('confirm_conflicts'));
+                if ((int) $job->assigned_to !== (int) $assignedTo || (int) $job->team_id !== (int) $teamId) {
+                    $job->fill(['accepted_at' => null, 'accepted_by' => null]);
+                }
+                $job->fill(['assigned_to' => $assignedTo, 'team_id' => $teamId, 'scheduled_at' => $scheduled->utc()]);
+            }
+
+            if ($job->isDirty()) {
+                $job->save();
+                DB::table('dispatch_changes')->insert([
+                    'job_id' => $job->id,
+                    'changed_by' => $request->user()->id,
+                    'reason' => $data['reason'],
+                    'previous' => json_encode($previous, JSON_THROW_ON_ERROR),
+                    'updated' => json_encode($job->only($fields), JSON_THROW_ON_ERROR),
+                    'created_at' => now(),
+                ]);
+            }
+
+            return $job->load(['technician', 'team']);
+        }, 3);
+
+        return new JobResource($updatedJob);
     }
 
     /**
@@ -153,6 +222,74 @@ class AdminController extends Controller
             'username' => $user->username,
             'password' => $plainPassword,
         ], 200);
+    }
+
+    public function closeMissedCheckout(Request $request, TimeLog $timeLog, OvertimeCalculator $overtime)
+    {
+        $data = $request->validate([
+            'check_out' => 'required|date',
+            'check_in' => 'nullable|date',
+            'reason' => 'required|string|max:500',
+        ]);
+        $checkout = CarbonImmutable::parse($data['check_out'], 'Asia/Colombo')->utc();
+
+        $log = DB::transaction(function () use ($request, $timeLog, $data, $checkout, $overtime) {
+            $job = Job::query()->lockForUpdate()->findOrFail($timeLog->job_id);
+            $log = TimeLog::query()->lockForUpdate()->findOrFail($timeLog->id);
+            abort_if($log->check_out_time !== null, 409, 'This time log has already been closed.');
+
+            $checkIn = empty($data['check_in'])
+                ? $log->check_in_time->toImmutable()
+                : CarbonImmutable::parse($data['check_in'], 'Asia/Colombo')->utc();
+            if ($checkout->lessThanOrEqualTo($checkIn) || $checkout->isFuture()) {
+                throw ValidationException::withMessages(['check_out' => 'Checkout must be after check-in and cannot be in the future.']);
+            }
+
+            $technician = User::query()->lockForUpdate()->findOrFail($log->technician_id);
+            $overlap = TimeLog::query()->where('technician_id', $technician->id)->whereKeyNot($log->id)
+                ->where('check_in_time', '<', $checkout)
+                ->where(fn ($query) => $query->whereNull('check_out_time')->orWhere('check_out_time', '>', $checkIn))
+                ->exists();
+            if ($overlap) {
+                throw ValidationException::withMessages(['check_in' => 'This correction overlaps another time log for the technician.']);
+            }
+
+            $fields = ['check_in_time', 'check_out_time', 'total_hours', 'regular_hours', 'ot_hours'];
+            $previous = $log->only($fields);
+            $sessions = $job->sessions()->orderBy('start_time')->get();
+            $first = $sessions->first();
+            if ($first && $checkIn->lessThan($first->start_time)) {
+                if ($job->timeLogs()->count() > 1 || ! $first->start_time->equalTo($log->check_in_time)) {
+                    throw ValidationException::withMessages(['check_in' => 'Check-in cannot precede the first recorded shared job session.']);
+                }
+                $first->update(['start_time' => $checkIn]);
+            }
+
+            $log->check_in_time = $checkIn;
+            $log->fill($overtime->calculate($log, $sessions, $checkout) + ['check_out_time' => $checkout])->save();
+            if (! TimeLog::query()->where('technician_id', $technician->id)->whereNull('check_out_time')->exists()) {
+                $technician->update(['current_status' => 'off_duty']);
+            }
+
+            if (! $job->timeLogs()->whereNull('check_out_time')->exists()) {
+                $lastCheckout = CarbonImmutable::parse($job->timeLogs()->max('check_out_time'), 'UTC');
+                $job->sessions()->whereNull('end_time')->get()->each(fn ($session) =>
+                    $session->update(['end_time' => $lastCheckout->max($session->start_time)]));
+                $job->update(['status' => 'completed']);
+            }
+
+            DB::table('time_log_changes')->insert([
+                'time_log_id' => $log->id, 'changed_by' => $request->user()->id,
+                'action' => 'close_checkout', 'reason' => $data['reason'],
+                'previous' => json_encode($previous, JSON_THROW_ON_ERROR),
+                'updated' => json_encode($log->only($fields), JSON_THROW_ON_ERROR),
+                'created_at' => now(),
+            ]);
+
+            return $log;
+        }, 3);
+
+        return response()->json(['timeLog' => new TimeLogResource($log)]);
     }
 
     /**

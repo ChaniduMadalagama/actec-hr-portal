@@ -137,17 +137,21 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
         onDestinationSelected: (index) => setState(() => _currentIndex = index),
         destinations: [
           NavigationDestination(
-            icon: const Icon(Icons.space_dashboard_outlined),
-            selectedIcon: const Icon(Icons.space_dashboard),
+            icon: Icon(
+              isAdmin ? Icons.space_dashboard_outlined : Icons.today_outlined,
+            ),
+            selectedIcon: Icon(isAdmin ? Icons.space_dashboard : Icons.today),
             label: isAdmin ? 'Overview' : 'Today',
           ),
           if (!isAdmin)
             const NavigationDestination(
               icon: Icon(Icons.assignment_outlined),
+              selectedIcon: Icon(Icons.assignment),
               label: 'Jobs',
             ),
           const NavigationDestination(
             icon: Icon(Icons.schedule_outlined),
+            selectedIcon: Icon(Icons.schedule),
             label: 'Hours',
           ),
           if (isAdmin)
@@ -157,6 +161,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
             ),
           const NavigationDestination(
             icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
             label: 'Account',
           ),
         ],

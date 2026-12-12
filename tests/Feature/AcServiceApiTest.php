@@ -349,6 +349,121 @@ class AcServiceApiTest extends TestCase
         $this->travelBack();
     }
 
+    public function test_admin_can_close_a_missed_checkout_and_correct_check_in_with_an_audit_record(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-21T13:00:00+05:30')->utc());
+        $tech = User::factory()->create(['role' => 'technician', 'username' => 'missed-checkout-tech']);
+        $job = Job::create([
+            'client_name' => 'Time correction', 'client_phone' => '0115551200',
+            'service_address' => 'Workshop', 'latitude' => 6.9271, 'longitude' => 79.8612,
+            'issue_description' => 'Repair', 'status' => 'in-progress', 'assigned_to' => $tech->id,
+            'scheduled_at' => now(),
+        ]);
+        $log = $job->timeLogs()->create(['technician_id' => $tech->id, 'check_in_time' => now()->subHours(3)]);
+        $job->sessions()->create(['start_time' => $log->check_in_time]);
+        $url = "/api/v1/admin/logs/time-tracking/{$log->id}/close-missed-checkout";
+        $data = ['check_in' => '2026-12-21T09:00', 'check_out' => '2026-12-21T12:00', 'reason' => 'Confirmed attendance with supervisor'];
+        $this->actingAs($tech)->postJson($url, $data)->assertForbidden();
+        $this->actingAs($this->adminUser)
+            ->postJson($url, array_replace($data, ['check_out' => '2026-12-21T14:00']))->assertUnprocessable();
+        $this->postJson($url, $data)->assertOk()
+            ->assertJsonPath('timeLog.totalHours', 3)
+            ->assertJsonPath('timeLog.checkOutLat', null);
+        $this->assertEquals('completed', $job->fresh()->status);
+        $this->assertDatabaseHas('time_log_changes', [
+            'time_log_id' => $log->id, 'changed_by' => $this->adminUser->id, 'action' => 'close_checkout',
+        ]);
+        $this->postJson($url, $data)->assertConflict();
+    }
+
+    public function test_dispatcher_can_assign_reschedule_and_cancel_pending_jobs_with_history(): void
+    {
+        $tech = User::factory()->create(['role' => 'technician', 'username' => 'dispatch-correction-tech']);
+        $job = Job::create([
+            'client_name' => 'Dispatch client', 'client_phone' => '0115551200',
+            'service_address' => 'Workshop', 'latitude' => 6.9271, 'longitude' => 79.8612,
+            'issue_description' => 'Repair', 'status' => 'pending', 'scheduled_at' => now(),
+        ]);
+        $url = "/api/v1/admin/jobs/{$job->id}/dispatch";
+        $this->actingAs($this->adminUser)->patchJson($url, [
+            'action' => 'update', 'reason' => 'Client asked for tomorrow',
+            'scheduledAt' => '2026-12-15T09:30', 'assignedTo' => $tech->id,
+        ])->assertOk()->assertJsonPath('assignedTo', $tech->id)
+            ->assertJsonPath('scheduledAt', '2026-12-15T04:00:00+00:00');
+        $this->patchJson($url, ['action' => 'cancel', 'reason' => 'Client cancelled'])
+            ->assertOk()->assertJsonPath('status', 'cancelled');
+        $this->patchJson($url, ['action' => 'cancel', 'reason' => 'Repeat'])->assertConflict();
+        $this->assertDatabaseCount('dispatch_changes', 2);
+        $this->assertDatabaseHas('dispatch_changes', [
+            'job_id' => $job->id, 'changed_by' => $this->adminUser->id, 'reason' => 'Client cancelled',
+        ]);
+        $this->actingAs($tech)->postJson("/api/v1/tech/jobs/{$job->id}/check-in", [
+            'latitude' => 6.9271, 'longitude' => 79.8612, 'hardware_timestamp' => now()->toIso8601String(),
+        ])->assertConflict();
+    }
+
+    public function test_poya_and_weekend_work_respects_the_weekly_cap_without_losing_hours(): void
+    {
+        $technician = User::factory()->create(['role' => 'technician', 'username' => 'poya-tech']);
+        $this->travelTo(Carbon::parse('2027-12-12 23:00', 'Asia/Colombo')->utc());
+        $job = Job::create([
+            'client_name' => 'Weekend client',
+            'client_phone' => '0115551200',
+            'service_address' => 'Workshop',
+            'latitude' => 6.9271,
+            'longitude' => 79.8612,
+            'issue_description' => 'Repair',
+            'status' => 'pending',
+            'assigned_to' => $technician->id,
+            'scheduled_at' => now(),
+        ]);
+
+        $url = "/api/v1/tech/jobs/{$job->id}";
+        $coordinates = ['latitude' => 6.9271, 'longitude' => 79.8612];
+        $this->actingAs($technician)->postJson("$url/check-in", $coordinates + [
+            'hardware_timestamp' => now()->toIso8601String(),
+        ])->assertOk();
+        // An existing completed log already consumed the old week's allowance.
+        TimeLog::create([
+            'job_id' => $job->id,
+            'technician_id' => $technician->id,
+            'check_in_time' => now()->subDays(3),
+            'check_out_time' => now()->subDay(),
+            'total_hours' => 40,
+            'regular_hours' => 0,
+            'ot_hours' => 40,
+        ]);
+
+        $this->travel(3)->hours();
+        $logId = $this->postJson("$url/check-out", $coordinates + [
+            'hardware_timestamp' => now()->toIso8601String(),
+        ])->assertOk()
+            ->assertJsonPath('timeLog.totalHours', 3)
+            ->assertJsonPath('timeLog.regularHours', 0)
+            ->assertJsonPath('timeLog.eligibleOtHours', 3)
+            ->assertJsonPath('timeLog.otHours', 2)
+            ->assertJsonPath('timeLog.cappedOtHours', 1)
+            ->assertJsonPath('timeLog.poyaHours', 2)
+            ->json('timeLog.id');
+
+        $summaryUrl = '/api/v1/tech/logs/overtime-summary';
+        $this->getJson($summaryUrl)->assertOk()
+            ->assertJsonPath('weekStart', '2027-12-13')
+            ->assertJsonPath('capHours', 40)
+            ->assertJsonPath('creditedHours', 2)
+            ->assertJsonPath('remainingHours', 38);
+
+        $overrideUrl = "/api/v1/admin/logs/time-tracking/{$logId}/override";
+        $this->actingAs($this->adminUser)->postJson($overrideUrl, ['ot_hours' => 3])
+            ->assertUnprocessable()->assertJsonValidationErrors('ot_hours');
+        $this->postJson($overrideUrl, ['ot_hours' => 0])->assertOk()
+            ->assertJsonPath('timeLog.totalHours', 3)
+            ->assertJsonPath('timeLog.otHours', 0)
+            ->assertJsonPath('timeLog.isManualOverride', true);
+        $this->actingAs($technician)->getJson($summaryUrl)->assertOk()
+            ->assertJsonPath('remainingHours', 40);
+    }
+
     public function test_team_leader_can_check_members_in_and_out_of_team_job(): void
     {
         $leader = User::factory()->create(['role' => 'technician', 'username' => 'team-lead']);
@@ -387,7 +502,25 @@ class AcServiceApiTest extends TestCase
             'check_out_time' => null,
         ]);
 
-        $this->postJson("$url/check-out", $payload)->assertOk();
+        $this->actingAs($member)->postJson("$url/pause", $payload)->assertForbidden();
+        $this->actingAs($leader)->postJson("$url/pause", $payload)->assertOk();
+        $this->getJson($url)->assertJsonPath('timer.action', 'Paused')
+            ->assertJsonPath('timer.actor', $leader->name);
+        $this->postJson("$url/resume", $payload)->assertOk();
+        $this->getJson($url)->assertJsonPath('timer.action', 'Resumed')
+            ->assertJsonPath('timer.actor', $leader->name);
+
+        $teamUrl = "/api/v1/admin/teams/{$team->id}";
+        $this->actingAs($this->adminUser)->postJson("$teamUrl/sync-members", [
+            'leader_id' => $leader->id, 'member_ids' => [],
+        ])->assertConflict();
+        $this->deleteJson($teamUrl)->assertConflict();
+        $this->actingAs($leader)->postJson("$url/check-out", array_replace($payload, ['member_ids' => []]))->assertOk();
+        $this->assertDatabaseHas('time_logs', [
+            'job_id' => $job->id, 'technician_id' => $member->id, 'check_out_time' => null,
+        ]);
+        $this->assertEquals('in-progress', $job->fresh()->status);
+        $this->actingAs($member)->postJson("$url/check-out", $payload)->assertOk();
         $this->assertDatabaseMissing('time_logs', [
             'job_id' => $job->id,
             'check_out_time' => null,
@@ -417,6 +550,11 @@ class AcServiceApiTest extends TestCase
         foreach ($listed->json('photos') as $photo) {
             $this->get("$adminPhotos/{$photo['id']}")->assertOk()->assertHeader('Content-Type', 'image/png');
         }
+        $this->postJson("$teamUrl/sync-members", ['leader_id' => $leader->id, 'member_ids' => []])->assertOk();
+        $this->actingAs($member)->getJson($url)->assertOk()
+            ->assertJsonCount(1, 'timeLogs')->assertJsonPath('timeLogs.0.technicianId', $member->id);
+        $this->getJson('/api/v1/tech/jobs/assigned?include_completed=1')->assertJsonPath('0.id', $job->id);
+
 
 
     }

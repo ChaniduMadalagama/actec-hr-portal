@@ -147,7 +147,7 @@
                     </div>
                     <div class="form-section flex flex-col gap-4">
                         <div>
-                            <label class="block text-label-caps text-on-surface-variant mb-1" for="scheduledAt">SCHEDULED DATE &amp; TIME</label>
+                            <label class="block text-label-caps text-on-surface-variant mb-1" for="scheduledAt">SCHEDULED DATE &amp; TIME (SRI LANKA)</label>
                             <input name="scheduledAt" class="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-2.5 text-on-surface focus:ring-2 focus:ring-secondary focus:border-transparent outline-none text-sm" id="scheduledAt" required type="datetime-local" />
                         </div>
                     </div>
@@ -426,7 +426,7 @@
         const latitude = document.getElementById('latitude').value;
         const longitude = document.getElementById('longitude').value;
         const issueDescription = document.getElementById('issueDescription').value;
-        const scheduledAt = document.getElementById('scheduledAt').value;
+        const scheduledAt = document.getElementById('scheduledAt').value + ':00+05:30';
         const jobType = document.getElementById('jobType').value;
         const category = document.getElementById('category').value;
 
@@ -437,14 +437,14 @@
         const teamId = selectedTeam ? selectedTeam.value : null;
 
         try {
-            const response = await fetch('/api/v1/admin/jobs', {
+            const response = await Dispatch.saveStaffing('/api/v1/admin/jobs', {
                 method: 'POST',
                 headers: {
                     'Authorization': `Bearer ${token}`,
                     'Content-Type': 'application/json',
                     'Accept': 'application/json'
                 },
-                body: JSON.stringify({
+            }, {
                     clientName,
                     clientPhone,
                     serviceAddress,
@@ -456,8 +456,8 @@
                     teamId,
                     jobType,
                     category
-                })
             });
+            if (!response) return;
 
             if (response.ok) {
                 window.location.href = '/dashboard';
@@ -480,7 +480,7 @@
     }
 
     // Set default date to today
-    document.getElementById('scheduledAt').value = new Date().toISOString().slice(0, 16);
+    document.getElementById('scheduledAt').value = Dispatch.toScheduleInput(new Date());
 
     // Initial load
     loadTechnicians();

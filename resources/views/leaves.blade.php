@@ -23,14 +23,16 @@
     </div>
     <div class="table-footer"><span id="leave-notice" role="status"></span></div>
 </section>
-<dialog id="leave-review" aria-labelledby="leave-review-title">
-    <div class="menu-heading"><h2 id="leave-review-title">Review leave</h2></div>
-    <p class="secondary" id="leave-review-context"></p>
-    <div class="actions" style="margin-top:12px">
-        <form method="dialog"><button class="button">Cancel</button></form>
+<dialog id="leave-review" class="workflow-dialog" aria-labelledby="leave-review-title" aria-describedby="leave-review-context">
+    <div class="dialog-heading"><h2 id="leave-review-title">Review leave</h2></div>
+    <div class="dialog-body dialog-fields">
+        <p id="leave-review-context"></p>
+        <p class="message" role="alert" id="leave-review-error" hidden></p>
+    </div>
+    <div class="dialog-footer">
+        <form method="dialog"><button class="button" autofocus>Back</button></form>
         <button type="button" class="button primary" id="confirm-leave-review">Confirm</button>
     </div>
-    <p class="message" role="alert" id="leave-review-error" hidden></p>
 </dialog>
 @endsection
 @section('scripts')

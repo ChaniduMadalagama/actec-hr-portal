@@ -47,3 +47,13 @@ The dispatch shell also serves Technicians, Teams, Workshops, Time & audit, Anal
 The rollout retains the existing Blade utilities for form and table structure. Shared components and dispatch tokens define the new presentation. Settings remains a labeled sample-data preview, and its existing demo actions and the time-log export placeholder have no new backend behavior.
 
 The rollout was checked in Chrome at desktop, tablet, and phone widths. Fixture tests covered directory search, audit filters, analytics search, retry, modal keyboard navigation and focus, location selection, and the original request methods and payloads for registration, credential reset, team membership, workshops, and dispatch creation.
+
+### Workflow dialogs
+
+Use the shared `workflow-dialog` shell for dashboard forms and confirmations. Keep context in the header, fields in a scrollable body, and actions in a separate footer. Use `dialog-wide` for records and media. Allocation records use a table at desktop widths and stack into reading order below 680 px. Use sentence-case action labels and reserve the danger treatment for destructive actions.
+
+### Flutter field app
+
+Use a warm neutral canvas with deep green for primary actions. Today uses a single dark assignment panel for the current or next job, followed by the queue and completed hours. The same job row appears on Today and Jobs, where search and status filters narrow the queue. Site and service information scroll independently of the job’s bottom action area.
+
+Use system sans and semantic status text. Keep supporting text readable in daylight, touch targets at least 48 dp for primary actions, and the connection setting behind the Account expansion row. The design uses the upstream UI/UX Pro Max recommendations for fast scanning, a restrained app shell, and flat surfaces.

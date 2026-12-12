@@ -6,7 +6,7 @@ import 'package:technician_app/screens/login_screen.dart';
 void main() {
   testWidgets('Sign-in validates fields before submitting', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(theme: AppTheme.darkTheme, home: const LoginScreen()),
+      MaterialApp(theme: AppTheme.lightTheme, home: const LoginScreen()),
     );
 
     await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
@@ -24,7 +24,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.darkTheme,
+        theme: AppTheme.lightTheme,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(
             context,

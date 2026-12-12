@@ -5,7 +5,7 @@ namespace App\Repositories\Eloquent;
 use App\Models\Job;
 use App\Repositories\Contracts\JobRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
-use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 
 class EloquentJobRepository implements JobRepositoryInterface
 {
@@ -34,11 +34,12 @@ class EloquentJobRepository implements JobRepositoryInterface
         }
 
         if (isset($filters['date']) && $filters['date'] !== '') {
-            $date = Carbon::parse($filters['date']);
-            $query->whereDate('scheduled_at', $date);
+            $date = CarbonImmutable::parse($filters['date'], 'Asia/Colombo')->startOfDay();
+            $query->where('scheduled_at', '>=', $date->utc())
+                ->where('scheduled_at', '<', $date->addDay()->utc());
         }
 
-        return $query->with(['technician'])->orderBy('scheduled_at', 'asc')->get();
+        return $query->with(['technician', 'team:id,name'])->orderBy('scheduled_at', 'asc')->get();
     }
 
     public function getAssignedJobs(int $technicianId, bool $includeCompleted = false): Collection
@@ -52,6 +53,9 @@ class EloquentJobRepository implements JobRepositoryInterface
                 $query->where('assigned_to', $technicianId)
                       ->orWhereHas('team.members', function($q) use ($technicianId) {
                           $q->where('users.id', $technicianId);
+                      })
+                      ->orWhereHas('timeLogs', function ($q) use ($technicianId) {
+                          $q->where('technician_id', $technicianId);
                       });
             })
             ->whereIn('status', $statuses)

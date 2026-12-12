@@ -1,38 +1,46 @@
 import 'package:flutter/material.dart';
 
 abstract final class AppTheme {
-  static const background = Color(0xFF101413);
-  static const surface = Color(0xFF1A211E);
-  static const primaryContainer = Color(0xFF283631);
-  static const secondaryAccent = Color(0xFFA9E5CC);
-  static const secondary = Color(0xFF255746);
-  static const error = Color(0xFF842D39);
-  static const textOnSurface = Color(0xFFF0F5F2);
-  static const textOutline = Color(0xFFABBAB2);
-  static const divider = Color(0xFF3B4942);
+  static const background = Color(0xFFF6F7F3);
+  static const surface = Color(0xFFFFFFFF);
+  static const primaryContainer = Color(0xFFDDEDE7);
+  static const secondaryAccent = Color(0xFF176451);
+  static const secondary = Color(0xFF285F55);
+  static const error = Color(0xFFA32E3D);
+  static const textOnSurface = Color(0xFF172D28);
+  static const textOutline = Color(0xFF506560);
+  static const divider = Color(0xFFD6E0DA);
   static const primary = background;
+  static const success = Color(0xFF216550);
+  static const warning = Color(0xFF80510D);
 
-  static const gutter = 24.0;
+  static const routeSurface = Color(0xFF153B33);
+  static const onRouteSurface = Color(0xFFF8FFFC);
+  static const routeMuted = Color(0xFFC5DFD5);
+  static const routeAction = Color(0xFFDEF5E7);
+
+  static const gutter = 20.0;
   static const radius = 8.0;
   static const contentWidth = 680.0;
 
-  static final darkTheme = ThemeData(
-    colorScheme: const ColorScheme.dark(
+  static final lightTheme = ThemeData(
+    colorScheme: const ColorScheme.light(
       primary: secondaryAccent,
-      onPrimary: background,
+      onPrimary: Colors.white,
       secondary: secondaryAccent,
       secondaryContainer: primaryContainer,
-      onSecondaryContainer: textOnSurface,
+      onSecondaryContainer: secondaryAccent,
       surface: surface,
       onSurface: textOnSurface,
       onSurfaceVariant: textOutline,
       outline: textOutline,
       outlineVariant: divider,
-      error: Color(0xFFFFB5BA),
-      onError: Color(0xFF441019),
-      errorContainer: error,
-      onErrorContainer: Colors.white,
+      error: error,
+      onError: Colors.white,
+      errorContainer: Color(0xFFFBEAEC),
+      onErrorContainer: error,
     ),
+    splashFactory: InkRipple.splashFactory,
     scaffoldBackgroundColor: background,
     dividerColor: divider,
     textTheme: const TextTheme(
@@ -92,7 +100,23 @@ abstract final class AppTheme {
         ),
       ),
     ),
+    dialogTheme: const DialogThemeData(
+      backgroundColor: surface,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(12)),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radius),
+        ),
+      ),
+    ),
     navigationBarTheme: const NavigationBarThemeData(
+      height: 66,
       backgroundColor: surface,
       indicatorColor: primaryContainer,
       elevation: 0,

@@ -151,12 +151,14 @@ class ApiService {
 
   static Future<List<Job>> getAssignedJobs({
     bool includeCompleted = false,
+    bool reportErrors = false,
   }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('api_token');
       if (token == null) {
         print('⚠️ API ERROR: Missing stored api_token');
+        if (reportErrors) throw StateError('Sign in to load jobs.');
         return [];
       }
 
@@ -181,9 +183,11 @@ class ApiService {
               .toList();
         }
       }
+      if (reportErrors) throw StateError('Could not load jobs.');
       return [];
     } catch (e) {
       print('❌ ERROR GETTING JOBS: $e');
+      if (reportErrors) rethrow;
       return [];
     }
   }
@@ -259,6 +263,24 @@ class ApiService {
       print('Error fetching profile: $e');
     }
     return null;
+  }
+
+  static Future<Map<String, dynamic>?> getJobDetails(int id) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('api_token');
+      if (token == null) return null;
+      final response = await _sendRequest(
+        'GET',
+        '/tech/jobs/$id',
+        headers: {'Authorization': 'Bearer $token'},
+      );
+      if (response.statusCode != 200) return null;
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      return (data['data'] ?? data) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
   }
 
   static Future<Map<String, dynamic>> checkIn(
@@ -485,6 +507,25 @@ class ApiService {
     } catch (e) {
       return {'success': false, 'message': 'Connection error: $e'};
     }
+  }
+
+  static Future<Map<String, dynamic>?> getOvertimeSummary() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('api_token');
+      if (token == null) return null;
+      final response = await _sendRequest(
+        'GET',
+        '/tech/logs/overtime-summary',
+        headers: {'Authorization': 'Bearer $token'},
+      );
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+    } catch (e) {
+      print('Error fetching overtime summary: $e');
+    }
+    return null;
   }
 
   static Future<List<dynamic>> getMyTimeLogs() async {

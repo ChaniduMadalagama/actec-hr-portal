@@ -36,6 +36,17 @@
         @yield('content')
     </main>
 </div>
+<dialog id="dispatch-confirmation" class="workflow-dialog" aria-labelledby="dispatch-confirmation-title" aria-describedby="dispatch-confirmation-message">
+    <div class="dialog-heading"><h2 id="dispatch-confirmation-title"></h2></div>
+    <div class="dialog-body dialog-fields">
+        <p id="dispatch-confirmation-message"></p>
+        <ul id="dispatch-confirmation-items" class="dialog-conflicts" hidden></ul>
+    </div>
+    <form method="dialog" class="dialog-footer">
+        <button class="button" value="back" autofocus>Back</button>
+        <button class="button primary" value="confirm" id="dispatch-confirmation-action"></button>
+    </form>
+</dialog>
 <script src="{{ asset('dispatch/shared.js') }}"></script>
 @yield('scripts')
 </body>

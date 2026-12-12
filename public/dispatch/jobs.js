@@ -34,10 +34,10 @@
         results.textContent = filtered.length ? `${start + 1}–${end} of ${filtered.length} jobs` : '0 jobs';
         tbody.innerHTML = filtered.length ? filtered.slice(start, end).map(job => `
             <tr>
-                <td class="record-id">#JOB-${escape(job.id)}<button type="button" class="button job-photo-button" data-photo-job="${escape(job.id)}">Photos</button></td>
+                <td class="record-id">#JOB-${escape(job.id)}<button type="button" class="button job-photo-button" data-photo-job="${escape(job.id)}">Photos</button>${job.status === 'pending' ? `<button type="button" class="button job-photo-button" data-manage-job="${escape(job.id)}">Manage</button>` : ''}</td>
                 <td><strong>${escape(job.clientName || 'Unknown client')}</strong><span class="secondary">${escape(job.clientPhone)}</span></td>
                 <td class="address">${escape(job.serviceAddress || 'No address')}</td>
-                <td>${escape(job.technician?.name || 'Unassigned')}</td>
+                <td>${escape(job.technician?.name || job.team?.name || 'Unassigned')}</td>
                 <td class="schedule">${schedule(job.scheduledAt)}</td>
                 <td>${status(job.status)}<span class="secondary">${job.jobType === 'subcontract' ? 'Subcontract' : 'Personal'}${job.category?.trim() ? ' · ' + escape(job.category.trim()) : ''}</span></td>
             </tr>`).join('') : rowMessage(6, query || filter.value !== 'all' || jobType.value || category.value ? 'No matching jobs. Change the search or filters.' : 'No service jobs yet.');
@@ -90,6 +90,97 @@
             retry.hidden = false;
         }
     }
+
+    const correction = document.querySelector('#dispatch-correction');
+    const form = document.querySelector('#dispatch-correction-form');
+    const fields = document.querySelector('#dispatch-correction-fields');
+    const correctionError = document.querySelector('#dispatch-correction-error');
+    const save = form.querySelector('[type="submit"]');
+    let managedJob;
+    let optionsRequest;
+
+    document.querySelector('#close-dispatch-correction').addEventListener('click', () => correction.close());
+    correction.addEventListener('close', () => optionsRequest?.abort());
+    function updateCorrectionAction() {
+        const cancelling = form.elements.action.value === 'cancel';
+        fields.hidden = fields.disabled = cancelling;
+        document.getElementById('dispatch-cancel-help').hidden = !cancelling;
+        save.classList.toggle('danger', cancelling);
+        save.textContent = cancelling ? 'Cancel job' : 'Save changes';
+    }
+    form.elements.action.addEventListener('change', updateCorrectionAction);
+
+    tbody.addEventListener('click', async event => {
+        const button = event.target.closest('[data-manage-job]');
+        if (!button) return;
+        managedJob = jobs.find(job => String(job.id) === button.dataset.manageJob);
+        if (!managedJob) return;
+        form.reset();
+        updateCorrectionAction();
+        save.disabled = true;
+        correctionError.hidden = true;
+        document.querySelector('#dispatch-correction-title').textContent = `Manage job #${managedJob.id}`;
+        document.querySelector('#dispatch-correction-context').textContent = managedJob.clientName || managedJob.serviceAddress || '';
+        const scheduled = new Date(managedJob.scheduledAt);
+        form.elements.scheduledAt.value = Dispatch.toScheduleInput(managedJob.scheduledAt ? scheduled : null);
+        form.elements.assignment.replaceChildren(new Option('Loading assignments…', ''));
+        correction.showModal();
+        optionsRequest?.abort();
+        optionsRequest = new AbortController();
+        const {signal} = optionsRequest;
+        try {
+            const [technicians, teams] = await Promise.all([
+                request('/api/v1/admin/users/technicians', 'GET', signal),
+                request('/api/v1/admin/teams', 'GET', signal),
+            ]);
+            if (signal.aborted) return;
+            form.elements.assignment.replaceChildren(new Option('Unassigned', ''),
+                ...technicians.map(item => new Option(item.name, `tech:${item.id}`)),
+                ...teams.map(item => new Option(`Team · ${item.name}`, `team:${item.id}`)));
+            form.elements.assignment.value = managedJob.teamId ? `team:${managedJob.teamId}`
+                : managedJob.assignedTo ? `tech:${managedJob.assignedTo}` : '';
+            save.disabled = false;
+        } catch {
+            if (signal.aborted) return;
+            correctionError.textContent = 'Could not load assignments. Close and reopen to retry.';
+            correctionError.hidden = false;
+        }
+    });
+
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (save.disabled) return;
+        const action = form.elements.action.value;
+        const [type, id] = form.elements.assignment.value.split(':');
+        const body = {action, reason: form.elements.reason.value.trim()};
+        if (action === 'update') Object.assign(body, {
+            scheduledAt: form.elements.scheduledAt.value + ':00+05:30',
+            assignedTo: type === 'tech' ? Number(id) : null,
+            teamId: type === 'team' ? Number(id) : null,
+        });
+        save.disabled = true;
+        correctionError.hidden = true;
+        save.textContent = action === 'cancel' ? 'Cancelling…' : 'Saving…';
+        try {
+            const response = await Dispatch.saveStaffing(`/api/v1/admin/jobs/${managedJob.id}/dispatch`, {
+                method: 'PATCH',
+                headers: {Authorization: `Bearer ${localStorage.getItem('api_token')}`,
+                    Accept: 'application/json', 'Content-Type': 'application/json'},
+            }, body);
+            if (!response) return;
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.message || 'Could not save the change.');
+            Object.assign(managedJob, result.data ?? result);
+            correction.close();
+            render();
+        } catch (error) {
+            correctionError.textContent = error.message;
+            correctionError.hidden = false;
+        } finally {
+            updateCorrectionAction();
+            save.disabled = false;
+        }
+    });
 
     for (const control of [search, filter, jobType, category]) control.addEventListener(control === search ? 'input' : 'change', () => {
         page = 1;

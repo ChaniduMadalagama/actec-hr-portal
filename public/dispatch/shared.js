@@ -5,6 +5,7 @@
         'in-progress': 'In progress',
         paused: 'Paused',
         completed: 'Completed',
+        cancelled: 'Cancelled',
     };
     const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -18,8 +19,13 @@
         job.technician?.name ?? 'Unassigned', job.id, `#JOB-${job.id}`,
         Object.hasOwn(labels, job.status) ? labels[job.status] : job.status,
     ].some(value => String(value ?? '').toLowerCase().includes(query));
-    const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
-    const time = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
+    const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'Asia/Colombo' });
+    const time = new Intl.DateTimeFormat(undefined, { timeStyle: 'short', timeZone: 'Asia/Colombo' });
+    const scheduleInput = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Asia/Colombo', dateStyle: 'short', timeStyle: 'short',
+    });
+    const toScheduleInput = value => value && !Number.isNaN(value.getTime())
+        ? scheduleInput.format(value).replace(' ', 'T') : '';
     const schedule = value => {
         const parsed = new Date(value);
         return value && !Number.isNaN(parsed.getTime())
@@ -41,7 +47,43 @@
         if (!dialog.open) dialog.showModal();
     }
 
-    window.Dispatch = { labels, escape, status, matches, schedule, request, rowMessage, openDialog };
+    function confirmAction({title, message, label, danger = false, items = []}) {
+        const dialog = document.getElementById('dispatch-confirmation');
+        document.getElementById('dispatch-confirmation-title').textContent = title;
+        document.getElementById('dispatch-confirmation-message').textContent = message;
+        const list = document.getElementById('dispatch-confirmation-items');
+        list.replaceChildren(...items.map(item => {
+            const entry = document.createElement('li');
+            entry.textContent = item;
+            return entry;
+        }));
+        list.hidden = !items.length;
+        const action = document.getElementById('dispatch-confirmation-action');
+        action.textContent = label;
+        action.classList.toggle('danger', danger);
+        dialog.returnValue = '';
+        return new Promise(resolve => {
+            dialog.addEventListener('close', () => resolve(dialog.returnValue === 'confirm'), { once: true });
+            dialog.showModal();
+        });
+    }
+
+    async function saveStaffing(url, options, data) {
+        const send = payload => fetch(url, { ...options, body: JSON.stringify(payload) });
+        const response = await send(data);
+        if (response.status !== 409) return response;
+        const conflicts = (await response.clone().json()).staffingConflicts;
+        if (!Array.isArray(conflicts)) return response;
+        if (!await confirmAction({
+            title: 'Staffing conflicts',
+            message: 'Review these commitments before saving.',
+            label: 'Save anyway',
+            items: conflicts,
+        })) return null;
+        return send({ ...data, confirm_conflicts: true });
+    }
+
+    window.Dispatch = { labels, escape, status, matches, schedule, toScheduleInput, request, rowMessage, openDialog, saveStaffing, confirmAction };
 
     try {
         const profile = JSON.parse(localStorage.getItem('user_profile') || '{}');
