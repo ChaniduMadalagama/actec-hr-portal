@@ -13,7 +13,7 @@
     }
 
     dialog.addEventListener('close', reset);
-    document.querySelector('#jobsTableBody').addEventListener('click', async event => {
+    document.addEventListener('click', async event => {
         const button = event.target.closest('[data-photo-job]');
         if (!button) return;
 

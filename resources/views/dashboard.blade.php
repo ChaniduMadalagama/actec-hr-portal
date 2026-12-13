@@ -6,8 +6,9 @@
 @endsection
 
 @section('content')
-@include('dispatch.heading', ['heading' => 'Dispatch overview', 'description' => 'Monitor the service queue and technician availability.'])
+@include('dispatch.heading', ['heading' => 'Dispatch overview', 'description' => 'Review staffing, upcoming jobs and work that needs attention.'])
 <p id="overview-error" class="message" role="status" hidden></p>
+@include('dispatch.board')
 <dl class="metrics panel" aria-label="Dispatch totals">
     <div><dt>Active jobs</dt><dd id="activeJobsCount">–</dd></div>
     <div><dt>Pending jobs</dt><dd id="pendingJobsCount">–</dd></div>
@@ -56,7 +57,7 @@
         </div>
         <div class="table-footer">
             <span id="queue-results" role="status"></span>
-            <div class="actions"><span class="updated" id="last-updated"></span><button type="button" class="button" id="refresh-overview">Refresh</button></div>
+
         </div>
     </section>
     <section class="panel" aria-labelledby="breakdown-heading">
@@ -68,5 +69,8 @@
 
 @section('scripts')
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="{{ asset('dispatch/correction.js') }}"></script>
+<script src="{{ asset('dispatch/job-photos.js') }}"></script>
+<script src="{{ asset('dispatch/board.js') }}"></script>
 <script src="{{ asset('dispatch/overview.js') }}"></script>
 @endsection

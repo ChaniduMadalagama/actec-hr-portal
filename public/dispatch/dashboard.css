@@ -313,3 +313,63 @@ dialog.service-map-dialog { --dialog-width: 1440px; }
 @media (max-width: 600px) {
     .service-map-panel #map { height: 320px; }
 }
+
+.dispatch-board { margin-bottom: 18px; }
+.dispatch-board-heading, .dispatch-board-actions { flex-wrap: wrap; }
+.dispatch-board-switch, .dispatch-board-filters {
+    display: flex; flex-wrap: wrap; align-items: end; gap: 8px; padding: 0 16px 12px;
+}
+.dispatch-board-switch [aria-pressed="true"] {
+    background: var(--accent-quiet); border-color: #b9caee; color: var(--accent);
+}
+.dispatch-board-filters { padding-top: 2px; }
+.dispatch-board-filters .field { width: auto; }
+.dispatch-board-filters :is(input, select) {
+    min-height: 36px; max-width: 100%; background: var(--surface); color: var(--ink);
+    border: 1px solid #b9c5d6; border-radius: 6px; padding: 6px 8px;
+}
+.board-filter {
+    min-height: 32px; border: 1px solid transparent; border-radius: 6px;
+    background: var(--surface); color: var(--muted); padding: 4px 8px;
+}
+.board-filter[aria-pressed="true"] { border-color: var(--line); background: var(--hover); color: var(--ink); font-weight: 650; }
+.dispatch-board :is(#attention-count, #overdue-count, #unassigned-count, #unaccepted-count) {
+    font-variant-numeric: tabular-nums; margin-inline-start: 4px;
+}
+.dispatch-board-results { border-top: 1px solid var(--line); }
+.board-group + .board-group { border-top: 1px solid var(--line); }
+.board-group-heading {
+    background: var(--hover); margin: 0; padding: 7px 16px;
+    color: var(--muted); font-size: 12px; overflow-wrap: anywhere;
+}
+.board-row {
+    display: grid; grid-template-columns: minmax(180px, 1.4fr) minmax(140px, .85fr) minmax(135px, .7fr) minmax(165px, 1fr) auto;
+    gap: 8px 16px; padding: 11px 16px; align-items: center; border-top: 1px solid var(--line);
+    font-size: 13px; overflow-wrap: anywhere;
+}
+.board-row > div { min-width: 0; }
+.board-row .status { white-space: normal; }
+.board-row .board-open { justify-self: end; min-height: 36px; }
+.board-row .board-issues { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.board-issue { color: #80510d; font-size: 12px; font-weight: 650; }
+.board-issue.overdue { color: #9c332c; }
+.board-message { padding: 22px 16px; color: var(--muted); }
+.board-job-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin-bottom: 18px; }
+.board-job-meta dt { color: var(--muted); font-size: 12px; margin-bottom: 3px; }
+.board-job-meta dd { overflow-wrap: anywhere; }
+.board-timeline { list-style: none; padding: 0; margin: 8px 0 0; }
+.board-timeline li { padding: 9px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.board-timeline time { display: block; color: var(--muted); font-size: 12px; }
+
+@media (max-width: 1080px) {
+    .board-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+    .board-row .board-issues { grid-column: 1 / 3; }
+    .board-row .board-open { grid-column: 3; grid-row: 1 / 3; }
+}
+@media (max-width: 540px) {
+    .board-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .board-row .board-client { grid-column: 1 / -1; }
+    .board-row .board-issues { grid-column: 1; }
+    .board-row .board-open { grid-column: 2; grid-row: auto; min-height: 44px; }
+    .board-job-meta { grid-template-columns: minmax(0, 1fr); }
+}

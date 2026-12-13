@@ -51,6 +51,11 @@ class Job extends Model
         return $this->hasMany(TimeLog::class);
     }
 
+    public function acceptedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'accepted_by');
+    }
+
     public function sessions(): HasMany
     {
         return $this->hasMany(JobSession::class);

@@ -2,7 +2,7 @@
     @foreach ([
         'Operations' => ['dashboard' => ['Overview', 'dashboard'], 'jobs' => ['Jobs', 'assignment'], 'analytics' => ['Analytics', 'monitoring']],
         'Workforce' => ['technicians' => ['Technicians', 'engineering'], 'teams' => ['Teams', 'groups'], 'workshops' => ['Workshops', 'warehouse']],
-        'Administration' => ['time-logs' => ['Time & audit', 'schedule'], 'leaves' => ['Leave requests', 'event_available'], 'settings' => ['Settings', 'settings']],
+        'Administration' => ['time-logs' => ['Time & audit', 'schedule'], 'leaves' => ['Leave requests', 'event_available'], 'team-access' => ['Team access', 'admin_panel_settings'], 'settings' => ['Settings', 'settings']],
     ] as $group => $links)
         <div class="nav-group">
             <p>{{ $group }}</p>

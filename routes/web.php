@@ -45,6 +45,7 @@ Route::get('/workshops', function () {
 });
 
 Route::view('/leaves', 'leaves');
+Route::view('/team-access', 'team_access');
 
 Route::get('/settings', function () {
     return view('settings');

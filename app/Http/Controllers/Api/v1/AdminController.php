@@ -173,10 +173,30 @@ class AdminController extends Controller
                 ]);
             }
 
-            return $job->load(['technician', 'team']);
+            return $job->load(['technician', 'team:id,name', 'acceptedBy:id,name']);
         }, 3);
 
         return new JobResource($updatedJob);
+    }
+
+    public function dispatchJob(Job $job)
+    {
+        $job->load(['technician', 'team:id,name', 'acceptedBy:id,name', 'timeLogs.technician:id,name']);
+        $changes = DB::table('dispatch_changes')
+            ->leftJoin('users', 'users.id', '=', 'dispatch_changes.changed_by')
+            ->where('dispatch_changes.job_id', $job->id)
+            ->orderBy('dispatch_changes.created_at')
+            ->orderBy('dispatch_changes.id')
+            ->get(['dispatch_changes.created_at', 'dispatch_changes.reason', 'users.name as actor']);
+
+        return response()->json([
+            'job' => new JobResource($job),
+            'changes' => $changes->map(fn ($change) => [
+                'at' => CarbonImmutable::parse($change->created_at, 'UTC')->toIso8601String(),
+                'reason' => $change->reason,
+                'actor' => $change->actor,
+            ]),
+        ]);
     }
 
     /**

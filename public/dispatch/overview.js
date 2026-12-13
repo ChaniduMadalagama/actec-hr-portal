@@ -12,7 +12,7 @@
     const expandMap = document.querySelector('#expand-service-map');
     const fitButtons = [...document.querySelectorAll('#fit-service-map, #fit-expanded-map')];
     const updated = document.querySelector('#last-updated');
-    const formatTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+    const formatTime = new Intl.DateTimeFormat(undefined, { timeZone: 'Asia/Colombo', hour: 'numeric', minute: '2-digit' });
     const origin = [6.9271, 79.8612];
     let openJobs = null;
     let busy = false;
@@ -128,6 +128,7 @@
         openJobs = jobs.filter(job => ['pending', 'in-route', 'in-progress', 'paused'].includes(job.status));
         renderQueue();
         renderMap(openJobs);
+        DispatchBoard.render(jobs);
         updated.textContent = `Updated ${formatTime.format(new Date())}`;
     }
 
@@ -147,6 +148,7 @@
             error.textContent = openJobs ? 'Could not refresh. The last successful results are still shown.' : 'Could not load dispatch data. Check your connection or sign in again, then refresh.';
             if (!openJobs) {
                 tbody.innerHTML = rowMessage(5, 'Open job data is unavailable.');
+                DispatchBoard.showUnavailable();
                 breakdown.innerHTML = '<li>Unavailable</li>';
             }
         } finally {
@@ -158,5 +160,6 @@
     search.addEventListener('input', renderQueue);
     refresh.addEventListener('click', load);
     load();
-    setInterval(load, 15000);
+    window.addEventListener('dispatch-updated', load);
+    setInterval(() => { if (!document.hidden) load(); }, 15000);
 })();

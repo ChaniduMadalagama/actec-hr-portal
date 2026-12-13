@@ -57,3 +57,7 @@ Use the shared `workflow-dialog` shell for dashboard forms and confirmations. Ke
 Use a warm neutral canvas with deep green for primary actions. Today uses a single dark assignment panel for the current or next job, followed by the queue and completed hours. The same job row appears on Today and Jobs, where search and status filters narrow the queue. Site and service information scroll independently of the job’s bottom action area.
 
 Use system sans and semantic status text. Keep supporting text readable in daylight, touch targets at least 48 dp for primary actions, and the connection setting behind the Account expansion row. The design uses the upstream UI/UX Pro Max recommendations for fast scanning, a restrained app shell, and flat surfaces.
+
+### Dispatch board
+
+Put exception handling before aggregate counts and the service map. Use one panel with two views: Needs attention filters jobs by issue, while Schedule groups a Sri Lanka calendar day by assignee or time. Each row keeps job identity, assignment, schedule, and action visible at narrow widths. Job activity, photos, and dispatch corrections use the shared native dialog patterns.

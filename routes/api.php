@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\v1\AuthController;
 use App\Http\Controllers\Api\v1\AdminController;
+use App\Http\Controllers\Api\v1\AdminAccountController;
 use App\Http\Controllers\Api\v1\TechnicianController;
 
 /*
@@ -22,12 +23,15 @@ Route::prefix('v1')->group(function () {
 
     // Admin Dashboard Operations (Protected by Sanctum and AdminMiddleware)
     Route::prefix('admin')->middleware(['auth:sanctum', 'role.admin'])->group(function () {
+        Route::get('users/admins', [AdminAccountController::class, 'index']);
+        Route::post('users/admins', [AdminAccountController::class, 'store']);
         Route::post('users/register', [AdminController::class, 'registerTechnician']);
         Route::get('users/technicians', [AdminController::class, 'listTechnicians']);
         Route::post('users/{id}/reset-password', [AdminController::class, 'resetTechnicianPassword']);
         
         Route::post('jobs', [AdminController::class, 'createJob']);
         Route::get('jobs', [AdminController::class, 'listJobs']);
+        Route::get('jobs/{job}/dispatch', [AdminController::class, 'dispatchJob']);
         Route::patch('jobs/{job}/dispatch', [AdminController::class, 'correctDispatch']);
         Route::get('jobs/{job}/photos', [\App\Http\Controllers\Api\V1\JobPhotoController::class, 'index']);
         Route::get('jobs/{job}/photos/{photo}', [\App\Http\Controllers\Api\V1\JobPhotoController::class, 'show']);

@@ -376,6 +376,30 @@ class AcServiceApiTest extends TestCase
         $this->postJson($url, $data)->assertConflict();
     }
 
+    public function test_dispatch_board_details_show_acceptance_and_dispatch_change_history(): void
+    {
+        $tech = User::factory()->create(['role' => 'technician', 'username' => 'board-technician']);
+        $job = Job::create([
+            'client_name' => 'Board client', 'client_phone' => '0115551200',
+            'service_address' => 'Colombo', 'latitude' => 6.9271, 'longitude' => 79.8612,
+            'issue_description' => 'Repair', 'status' => 'pending', 'scheduled_at' => now(),
+        ]);
+        $adminPath = "/api/v1/admin/jobs/{$job->id}/dispatch";
+        $this->actingAs($tech)->getJson($adminPath)->assertForbidden();
+        $this->actingAs($this->adminUser)->patchJson($adminPath, [
+            'action' => 'update', 'reason' => 'Assigned to available technician',
+            'scheduledAt' => '2026-12-15T09:30', 'assignedTo' => $tech->id,
+        ])->assertOk();
+        $this->actingAs($tech)->postJson("/api/v1/tech/jobs/{$job->id}/accept")->assertOk();
+        $this->actingAs($this->adminUser)->getJson('/api/v1/admin/jobs')
+            ->assertOk()->assertJsonPath('0.acceptedBy', $tech->name);
+        $this->getJson($adminPath)->assertOk()
+            ->assertJsonPath('job.acceptedBy', $tech->name)
+            ->assertJsonPath('job.technician.name', $tech->name)
+            ->assertJsonPath('changes.0.actor', $this->adminUser->name)
+            ->assertJsonPath('changes.0.reason', 'Assigned to available technician');
+    }
+
     public function test_dispatcher_can_assign_reschedule_and_cancel_pending_jobs_with_history(): void
     {
         $tech = User::factory()->create(['role' => 'technician', 'username' => 'dispatch-correction-tech']);

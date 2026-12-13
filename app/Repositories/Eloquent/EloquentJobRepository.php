@@ -39,7 +39,7 @@ class EloquentJobRepository implements JobRepositoryInterface
                 ->where('scheduled_at', '<', $date->addDay()->utc());
         }
 
-        return $query->with(['technician', 'team:id,name'])->orderBy('scheduled_at', 'asc')->get();
+        return $query->with(['technician', 'team:id,name', 'acceptedBy:id,name'])->orderBy('scheduled_at', 'asc')->get();
     }
 
     public function getAssignedJobs(int $technicianId, bool $includeCompleted = false): Collection
