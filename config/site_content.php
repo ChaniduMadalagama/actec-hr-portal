@@ -1,0 +1,442 @@
+<?php
+
+return [
+    'seo' => [
+        'title' => 'KCK Ref & Air Conditioners | AC Repair, Inverter Installation & Commercial Refrigeration Sri Lanka',
+        'description' => 'Sri Lanka’s trusted HVAC and commercial refrigeration specialists. Certified AC repair, inverter split & VRF installation, preventative AMC servicing, and cold room engineering across Colombo and islandwide.',
+    ],
+
+    'brand' => [
+        'name' => 'KCK',
+        'subname' => 'Ref & Air Conditioners',
+        'tagline' => 'Precision Cooling & Commercial Refrigeration Across Sri Lanka',
+        'portal_url' => '/admin',
+        'login_url' => '/login',
+    ],
+
+    'topbar' => [
+        'promo_text' => 'We do not charge hidden callout fees',
+        'hours' => 'Mon – Sat: 8:00 AM – 7:00 PM',
+        'location' => 'Colombo & Islandwide Service, Sri Lanka',
+        'email' => 'info@kckrefandairconditioners.lk',
+        'phone' => '+94 11 255 0890',
+        'phone_href' => 'tel:+94112550890',
+        'emergency_phone' => '+94 77 365 2560',
+    ],
+
+    'slides' => [
+        [
+            'video_label' => '24/7 Islandwide HVAC & Cold-Chain Support',
+            'headline' => 'Dependable AC Repair & Commercial Refrigeration in Sri Lanka',
+            'subheadline' => 'From home inverter split units in Colombo to supermarket chillers and industrial cold rooms — certified engineers, genuine spares, and zero hidden callout charges.',
+            'cta_label' => 'Request Free Estimate',
+            'cta_href' => '#estimate',
+            'secondary_label' => 'Explore Services',
+            'secondary_href' => '#services',
+            'image' => '/site/images/hero-hvac.svg',
+        ],
+        [
+            'video_label' => 'Tropical-Grade Inverter & VRF Engineering',
+            'headline' => 'Lower Power Bills with Precision Inverter AC Installations',
+            'subheadline' => 'Engineered for Sri Lanka’s heat, humidity, and coastal conditions with accurate BTU sizing, vacuum-tested copper lines, and scheduled preventative maintenance.',
+            'cta_label' => 'View Maintenance Plans',
+            'cta_href' => '#packages',
+            'secondary_label' => 'Recent Projects',
+            'secondary_href' => '#projects',
+            'image' => '/site/images/about-ac-1.svg',
+        ],
+    ],
+
+    'about' => [
+        'is_visible' => true,
+        'eyebrow' => 'About company',
+        'title' => 'Sri Lanka’s trusted AC & commercial refrigeration specialists',
+        'description' => 'KCK Ref & Air Conditioners delivers end-to-end air conditioning and commercial refrigeration solutions for residences, corporate offices, hotels, supermarkets, and food processing facilities across Sri Lanka. Built around disciplined diagnostics, anti-corrosive coastal protection, and responsive dispatch, our field teams keep critical spaces cool 365 days a year.',
+        'quote' => 'Precision cooling and reliable cold-chain engineering — on time, every visit.',
+        'cta_label' => 'Explore Services',
+        'cta_href' => '#services',
+        'leader_name' => 'Kanishka Kumara',
+        'leader_role' => 'Founder & Lead HVAC Engineer',
+        'badge_number' => '500+',
+        'badge_label' => 'Projects Done',
+        'image_main' => '/site/images/about-ac-1.svg',
+        'image_secondary' => '/site/images/about-ac-2.svg',
+    ],
+
+    'stats' => [
+        'is_visible' => true,
+        'items' => [
+            [
+                'number' => 35,
+                'suffix' => '+',
+                'label' => 'Certified Technicians',
+                'icon' => 'engineering',
+            ],
+            [
+                'number' => 520,
+                'suffix' => '+',
+                'label' => 'Projects Completed',
+                'icon' => 'task_alt',
+            ],
+            [
+                'number' => 24,
+                'suffix' => '/7',
+                'label' => 'Emergency Response',
+                'icon' => 'support_agent',
+            ],
+            [
+                'number' => 98,
+                'suffix' => '%',
+                'label' => 'Client Satisfaction',
+                'icon' => 'sentiment_satisfied',
+            ],
+        ],
+    ],
+
+    'services' => [
+        'is_visible' => true,
+        'eyebrow' => 'Featured Services',
+        'title' => 'Popular cooling & repair services',
+        'cta_label' => 'Request Estimate',
+        'cta_href' => '#estimate',
+        'items' => [
+            [
+                'slug' => 'ac-repair-diagnostics',
+                'title' => 'AC Repair & Diagnostics',
+                'short_title' => 'AC Repair',
+                'icon' => 'build_circle',
+                'summary' => 'Fast troubleshooting and component-level repair for cooling loss, water leaks, inverter PCB faults, and noisy compressors.',
+                'bullets' => [
+                    'Inverter PCB, sensor & capacitor fault diagnostics',
+                    'Nitrogen leak detection & R32 / R410A refrigerant recharge',
+                    'Compressor, fan motor & drainage restoration',
+                ],
+                'image' => '/site/images/service-ac.svg',
+                'cta_label' => 'Book This Service',
+                'cta_href' => '#estimate',
+            ],
+            [
+                'slug' => 'inverter-ac-installation',
+                'title' => 'Inverter AC Installation',
+                'short_title' => 'Inverter Install',
+                'icon' => 'ac_unit',
+                'summary' => 'Clean, manufacturer-compliant installation of wall-mounted split, ceiling cassette, floor-standing, and multi-split VRF units.',
+                'bullets' => [
+                    'Room heat-load & accurate BTU capacity sizing',
+                    'Heavy-gauge copper piping, insulation & digital vacuuming',
+                    'Surge protection & coastal anti-rust condenser treatment',
+                ],
+                'image' => '/site/images/about-ac-2.svg',
+                'cta_label' => 'Book This Service',
+                'cta_href' => '#estimate',
+            ],
+            [
+                'slug' => 'deep-coil-duct-servicing',
+                'title' => 'Deep Coil & Duct Servicing',
+                'short_title' => 'Deep Servicing',
+                'icon' => 'air',
+                'summary' => 'Thorough pressure-wash servicing and antimicrobial coil treatment to restore airflow, eliminate odors, and cut power draw.',
+                'bullets' => [
+                    'Full indoor & outdoor coil chemical pressure wash',
+                    'Condensate pan & drain line high-pressure flushing',
+                    'Ampere draw, subcooling & airflow performance check',
+                ],
+                'image' => '/site/images/hero-hvac.svg',
+                'cta_label' => 'Book This Service',
+                'cta_href' => '#estimate',
+            ],
+            [
+                'slug' => 'commercial-cold-rooms-chillers',
+                'title' => 'Commercial Cold Rooms & Chillers',
+                'short_title' => 'Cold Rooms',
+                'icon' => 'kitchen',
+                'summary' => 'Design, erection, and 24/7 breakdown maintenance for walk-in chillers, freezer rooms, and commercial display refrigeration.',
+                'bullets' => [
+                    'PUF panel cold rooms (+2°C chillers to -25°C freezers)',
+                    'Supermarket multideck, hotel kitchen & pharma cooling',
+                    'Digital temperature logging & 24/7 emergency callout',
+                ],
+                'image' => '/site/images/service-coldroom.svg',
+                'cta_label' => 'Book This Service',
+                'cta_href' => '#estimate',
+            ],
+        ],
+    ],
+
+    'estimate' => [
+        'is_visible' => true,
+        'years' => '15+',
+        'experience_title' => 'Years Working Experience in HVAC & Refrigeration',
+        'experience_text' => 'From urgent residential AC breakdowns in Colombo suburbs to multi-ton commercial chiller contracts across Sri Lanka, our dispatch desk assigns the right certified crew with clear upfront pricing before any work begins.',
+        'highlights' => [
+            'Same-day diagnostic visits across Greater Colombo & Gampaha',
+            'Genuine OEM spare parts & environmentally safe refrigerants',
+            '90-day workmanship warranty on every completed repair',
+        ],
+        'form_title' => 'Free Estimate',
+        'form_subtitle' => 'Tell us your cooling issue or installation requirement and our dispatch desk will call back promptly.',
+        'service_options' => [
+            'AC Repair & Fault Diagnostics',
+            'Inverter AC Supply & Installation',
+            'Deep Coil Servicing & Annual AMC',
+            'Commercial Cold Room & Freezer Service',
+            'Corporate VRF, Cassette & Ducting Project',
+        ],
+    ],
+
+    'team' => [
+        'is_visible' => true,
+        'eyebrow' => 'Technician Team',
+        'title' => 'Our dedicated & certified field engineers',
+        'items' => [
+            [
+                'name' => 'Kanishka Kumara',
+                'role' => 'Founder & Lead HVAC Engineer',
+                'specialty' => 'VRF Architecture & Cold-Chain Systems',
+                'initials' => 'KK',
+            ],
+            [
+                'name' => 'Nuwan Perera',
+                'role' => 'Senior Inverter Diagnostics Lead',
+                'specialty' => 'Inverter PCB Repair & Refrigerant Calibration',
+                'initials' => 'NP',
+            ],
+            [
+                'name' => 'Chaminda Silva',
+                'role' => 'Commercial Refrigeration Specialist',
+                'specialty' => 'Walk-In Cold Rooms & Blast Freezers',
+                'initials' => 'CS',
+            ],
+            [
+                'name' => 'Tharindu Jayawardena',
+                'role' => 'Preventative Maintenance Supervisor',
+                'specialty' => 'Corporate AMC & Ducted HVAC Commissioning',
+                'initials' => 'TJ',
+            ],
+        ],
+    ],
+
+    'projects' => [
+        'is_visible' => true,
+        'eyebrow' => 'Recent Work',
+        'title' => 'Our Recent Projects',
+        'categories' => [
+            'all' => 'Show All',
+            'installation' => 'Installation',
+            'repair' => 'Repair',
+            'refrigeration' => 'Refrigeration',
+        ],
+        'items' => [
+            [
+                'title' => 'Corporate Office VRF & Cassette Rollout',
+                'category' => 'installation',
+                'category_label' => 'Installation',
+                'location' => 'Colombo 03 (Kollupitiya)',
+                'summary' => 'Installed 18 ceiling-cassette inverter units with centralized zone control and concealed condensate pumping across three office floors.',
+                'image' => '/site/images/hero-hvac.svg',
+            ],
+            [
+                'title' => 'Seafood Export Walk-In Blast Freezer',
+                'category' => 'refrigeration',
+                'category_label' => 'Refrigeration',
+                'location' => 'Peliyagoda & Negombo',
+                'summary' => 'Commissioned a -22°C high-density PUF cold room with dual semi-hermetic condensing units and automated defrost telemetry.',
+                'image' => '/site/images/service-coldroom.svg',
+            ],
+            [
+                'title' => 'Boutique Hotel Inverter Split Upgrade',
+                'category' => 'installation',
+                'category_label' => 'Installation',
+                'location' => 'Galle Fort & Unawatuna',
+                'summary' => 'Fitted 24 salt-mist-coated R32 inverter units engineered for coastal humidity and ultra-quiet guestroom operation.',
+                'image' => '/site/images/about-ac-2.svg',
+            ],
+            [
+                'title' => 'Data & Server Room Precision AC Recovery',
+                'category' => 'repair',
+                'category_label' => 'Repair',
+                'location' => 'Colombo 02 (Slave Island)',
+                'summary' => 'Emergency compressor drive replacement, nitrogen pressure testing, and redundant failover calibration completed under 6 hours.',
+                'image' => '/site/images/service-ac.svg',
+            ],
+            [
+                'title' => 'Supermarket Multideck Chiller Overhaul',
+                'category' => 'refrigeration',
+                'category_label' => 'Refrigeration',
+                'location' => 'Nugegoda & Maharagama',
+                'summary' => 'Retrofitted dairy and produce display chillers with electronic expansion valves, cutting nightly energy consumption by 22%.',
+                'image' => '/site/images/why-choose-tech.svg',
+            ],
+            [
+                'title' => 'Apparel Plant AHU & Duct Deep Restoration',
+                'category' => 'repair',
+                'category_label' => 'Repair',
+                'location' => 'Biyagama Export Processing Zone',
+                'summary' => 'Restored chilled-water air handling coils, balanced supply ducts, and replaced worn blower bearings during weekend shutdown.',
+                'image' => '/site/images/about-ac-1.svg',
+            ],
+        ],
+    ],
+
+    'why_choose' => [
+        'is_visible' => true,
+        'eyebrow' => 'Why Choose Us',
+        'title' => 'Engineered cooling for homes, offices & cold chains',
+        'description' => 'Sri Lanka’s year-round heat, monsoon humidity, voltage swings, and coastal salt air quickly degrade poorly installed systems. We follow strict engineering checklists so your equipment runs cooler, quieter, and longer.',
+        'image' => '/site/images/why-choose-tech.svg',
+        'items' => [
+            [
+                'title' => 'NVQ-Certified HVAC & Refrigeration Crew',
+                'description' => 'Trained technicians equipped with digital manifold gauges, micron vacuum pumps, and OEM diagnostic manuals.',
+                'icon' => 'verified',
+            ],
+            [
+                'title' => 'Upfront Quotes & No Hidden Callout Fees',
+                'description' => 'Itemized repair and installation estimates approved by you before parts are fitted or refrigerant is charged.',
+                'icon' => 'payments',
+            ],
+            [
+                'title' => 'Fast Dispatch & SLA-Backed Cold-Chain Care',
+                'description' => 'Priority emergency response for commercial cold rooms, server rooms, pharmacies, and AMC contract holders.',
+                'icon' => 'bolt',
+            ],
+        ],
+    ],
+
+    'packages' => [
+        'is_visible' => true,
+        'eyebrow' => 'Choose Package',
+        'title' => 'Transparent maintenance & service plans',
+        'items' => [
+            [
+                'name' => 'Residential Care',
+                'price' => 'LKR 12,500',
+                'unit' => '/ unit per year',
+                'featured' => false,
+                'features' => [
+                    '3 scheduled deep services per year',
+                    'Indoor & outdoor coil pressure wash & drain flush',
+                    'Refrigerant pressure & electrical amp check',
+                    'Priority breakdown booking & 10% off spare parts',
+                ],
+                'cta_label' => 'Choose Residential',
+                'cta_href' => '#estimate',
+            ],
+            [
+                'name' => 'Commercial AMC',
+                'price' => 'LKR 45,000',
+                'unit' => '/ quarter (up to 5 units)',
+                'featured' => true,
+                'features' => [
+                    'Quarterly full chemical servicing & filter sanitization',
+                    'Same-day priority technician dispatch on breakdowns',
+                    'Free minor electrical & condensate drain repairs',
+                    'Dedicated digital service log & compliance reports',
+                ],
+                'cta_label' => 'Choose Commercial AMC',
+                'cta_href' => '#estimate',
+            ],
+            [
+                'name' => 'Industrial Cold-Chain',
+                'price' => 'Custom SLA',
+                'unit' => '/ cold room & chiller fleet',
+                'featured' => false,
+                'features' => [
+                    '24/7 emergency cold room & chiller response SLA',
+                    'Monthly compressor, defrost & seal inspection',
+                    'Condenser descaling & temperature calibration',
+                    'Standby critical spares & dedicated lead engineer',
+                ],
+                'cta_label' => 'Request Fleet Quote',
+                'cta_href' => '#estimate',
+            ],
+        ],
+    ],
+
+    'testimonials' => [
+        'is_visible' => true,
+        'eyebrow' => 'Testimonials',
+        'title' => 'What our clients say about KCK service',
+        'image' => '/site/images/why-choose-tech.svg',
+        'items' => [
+            [
+                'quote' => 'When our walk-in chiller tripped on a Saturday night in Peliyagoda, KCK had a refrigeration engineer onsite within two hours and saved an entire shipment of chilled produce.',
+                'author' => 'Rohan Wijesinghe',
+                'role' => 'Operations Director, Lanka Fresh Cold Logistics',
+                'rating' => 5,
+            ],
+            [
+                'quote' => 'KCK installed eight Daikin inverter cassette and split units at our Colombo 03 office. Neat copper trunking, zero dust left behind, and our monthly CEB bill dropped noticeably.',
+                'author' => 'Dilani Fernando',
+                'role' => 'Facilities Manager, FinBridge Advisory',
+                'rating' => 5,
+            ],
+            [
+                'quote' => 'Honest diagnostics without pushing unnecessary replacements. They repaired our home inverter AC PCB at a fraction of the cost quoted elsewhere and followed up a week later.',
+                'author' => 'Dr. Asanka Bandara',
+                'role' => 'Homeowner, Rajagiriya',
+                'rating' => 5,
+            ],
+        ],
+    ],
+
+    'articles' => [
+        'is_visible' => true,
+        'eyebrow' => 'Service Guides',
+        'title' => 'Cooling tips & maintenance insights',
+        'items' => [
+            [
+                'date_day' => '14',
+                'date_month' => 'Mar',
+                'category' => 'Energy Efficiency',
+                'author' => 'Kanishka Kumara',
+                'title' => 'How to Pick the Right BTU Inverter AC for Sri Lankan Rooms',
+                'excerpt' => 'Avoid undersized compressors and high CEB electricity bills by accounting for roof heat, west-facing glass, and occupancy loads.',
+                'image' => '/site/images/about-ac-2.svg',
+            ],
+            [
+                'date_day' => '28',
+                'date_month' => 'Feb',
+                'category' => 'Preventative Care',
+                'author' => 'Nuwan Perera',
+                'title' => '5 Warning Signs Your AC Needs a Deep Chemical Coil Wash',
+                'excerpt' => 'Water dripping indoors, musty startup smells, and slow cooling usually point to clogged evaporator fins and blocked drain trays.',
+                'image' => '/site/images/service-ac.svg',
+            ],
+            [
+                'date_day' => '09',
+                'date_month' => 'Feb',
+                'category' => 'Cold-Chain',
+                'author' => 'Chaminda Silva',
+                'title' => 'Preventing Compressor Burnout in Commercial Cold Rooms',
+                'excerpt' => 'Simple weekly checks on door gaskets, condenser airflow, and defrost cycles that protect perishable stock during peak ambient heat.',
+                'image' => '/site/images/service-coldroom.svg',
+            ],
+        ],
+    ],
+
+    'brands' => [
+        'is_visible' => true,
+        'items' => [
+            'Daikin',
+            'Mitsubishi Electric',
+            'LG',
+            'Carrier',
+            'Panasonic',
+            'Hitachi',
+        ],
+    ],
+
+    'footer' => [
+        'about_text' => 'KCK Ref & Air Conditioners provides certified residential AC repair, inverter HVAC installations, annual maintenance contracts, and 24/7 commercial cold-room engineering across Colombo and Sri Lanka.',
+        'services_links' => [
+            'AC Repair & Diagnostics',
+            'Inverter AC Installation',
+            'Deep Coil & Duct Servicing',
+            'Commercial Cold Rooms & Chillers',
+            'Annual Maintenance Contracts (AMC)',
+            '24/7 Emergency Breakdown Support',
+        ],
+        'copyright' => '© ' . date('Y') . ' KCK Ref & Air Conditioners (kckrefandairconditioners.lk). All rights reserved.',
+    ],
+];

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\PublicSiteController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -8,9 +9,11 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-Route::get('/', function () {
+Route::get('/', [PublicSiteController::class, 'home'])->name('home');
+
+Route::get('/admin', function () {
     return redirect('/dashboard');
-});
+})->name('admin');
 
 Route::get('/login', function () {
     return view('login_page'); // We will create a gorgeous custom login blade view.
@@ -58,7 +61,7 @@ Route::get('/analytics', function () {
 Route::get('/setup-db', function () {
     try {
         \Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
-        return "Database migrations completed successfully! <a href='/'>Go to Dashboard</a>";
+        return "Database migrations completed successfully! <a href='/dashboard'>Go to Dashboard</a>";
     } catch (\Exception $e) {
         return "Migration failed: " . $e->getMessage();
     }

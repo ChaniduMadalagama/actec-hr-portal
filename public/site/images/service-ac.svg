@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 675" width="900" height="675">
+  <defs>
+    <linearGradient id="sbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1d284b"/>
+      <stop offset="100%" stop-color="#151735"/>
+    </linearGradient>
+  </defs>
+  <rect width="900" height="675" fill="url(#sbg)"/>
+  <!-- Ceiling Cassette & Split Diagnostics -->
+  <rect x="150" y="95" width="600" height="190" rx="22" fill="#f8fafc" stroke="#cbd5e1" stroke-width="5"/>
+  <rect x="195" y="220" width="510" height="28" rx="8" fill="#151735"/>
+  <rect x="615" y="132" width="92" height="40" rx="8" fill="#151735"/>
+  <text x="661" y="160" font-family="sans-serif" font-size="22" font-weight="700" fill="#38bdf8" text-anchor="middle">19°C</text>
+  <!-- Diagnostic wave panel -->
+  <g transform="translate(190, 340)">
+    <rect x="0" y="0" width="520" height="230" rx="14" fill="#23315c" stroke="#2371ff" stroke-width="3"/>
+    <polyline points="35,155 110,110 185,135 265,70 345,95 425,55 485,75" fill="none" stroke="#ff6600" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="35,185 110,165 185,172 265,138 345,145 425,118 485,125" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+    <text x="38" y="42" font-family="sans-serif" font-size="20" font-weight="700" fill="#ffffff">INVERTER DIAGNOSTICS &amp; AIRFLOW</text>
+  </g>
+</svg>

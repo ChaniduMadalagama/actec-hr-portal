@@ -137,7 +137,10 @@
 <!-- Atmospheric Layer -->
 <div class="atmospheric-glow"></div>
 <!-- Top Nav Shell -->
-<header class="flex justify-center items-center py-8 w-full z-10">
+<header class="relative flex flex-col sm:flex-row justify-center items-center gap-3 py-6 sm:py-8 px-6 w-full z-10">
+    <a href="/" class="sm:absolute sm:left-8 font-body-sm text-body-sm text-on-surface-variant hover:text-on-surface transition-colors">
+        ← Back to Website
+    </a>
     <div class="flex items-center gap-3">
         <div class="w-10 h-10 rounded-lg logo-icon-glow flex items-center justify-center text-white">
             <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">terminal</span>

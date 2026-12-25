@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 900" width="720" height="900">
+  <defs>
+    <linearGradient id="tbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#151735"/>
+      <stop offset="100%" stop-color="#2371ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="720" height="900" fill="url(#tbg)"/>
+  <circle cx="360" cy="340" r="230" fill="#ffffff" fill-opacity="0.06"/>
+  <!-- HVAC Engineering Crest & Certified Shield -->
+  <g transform="translate(160, 150)">
+    <path d="M200 20 L360 85 V255 C360 375 285 465 200 505 C115 465 40 375 40 255 V85 Z" fill="#1d284b" stroke="#ff6600" stroke-width="10"/>
+    <circle cx="200" cy="225" r="95" fill="#2371ff" fill-opacity="0.22" stroke="#60a5fa" stroke-width="4"/>
+    <g stroke="#ffffff" stroke-width="8" stroke-linecap="round">
+      <line x1="200" y1="150" x2="200" y2="300"/>
+      <line x1="125" y1="225" x2="275" y2="225"/>
+      <line x1="147" y1="172" x2="253" y2="278"/>
+      <line x1="253" y1="172" x2="147" y2="278"/>
+    </g>
+    <circle cx="200" cy="225" r="22" fill="#ff6600"/>
+    <text x="200" y="390" font-family="sans-serif" font-size="28" font-weight="800" fill="#ffffff" text-anchor="middle">KCK CERTIFIED</text>
+    <text x="200" y="425" font-family="sans-serif" font-size="18" font-weight="600" fill="#ffb380" text-anchor="middle">HVAC &amp; REFRIGERATION</text>
+  </g>
+  <rect x="110" y="720" width="500" height="90" rx="14" fill="#ffffff"/>
+  <text x="360" y="762" font-family="sans-serif" font-size="24" font-weight="800" fill="#151735" text-anchor="middle">24/7 ISLANDWIDE DISPATCH</text>
+  <text x="360" y="792" font-family="sans-serif" font-size="16" font-weight="600" fill="#ff6600" text-anchor="middle">GENUINE PARTS · WARRANTY BACKED</text>
+</svg>

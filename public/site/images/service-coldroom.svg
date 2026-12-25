@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 675" width="900" height="675">
+  <rect width="900" height="675" fill="#0f172a"/>
+  <!-- Walk-in Stainless Cold Room -->
+  <rect x="85" y="75" width="730" height="525" rx="12" fill="#e2e8f0" stroke="#94a3b8" stroke-width="6"/>
+  <rect x="130" y="120" width="380" height="480" fill="#cbd5e1" stroke="#64748b" stroke-width="4"/>
+  <!-- Heavy Insulated Latch & Window -->
+  <rect x="235" y="185" width="170" height="130" rx="8" fill="#0ea5e9" fill-opacity="0.28" stroke="#1e293b" stroke-width="6"/>
+  <rect x="445" y="340" width="44" height="18" rx="4" fill="#ff6600"/>
+  <!-- Digital Cold-Chain Controller -->
+  <rect x="555" y="160" width="210" height="250" rx="12" fill="#151735" stroke="#2371ff" stroke-width="4"/>
+  <rect x="580" y="190" width="160" height="82" rx="6" fill="#082f49"/>
+  <text x="660" y="244" font-family="monospace" font-size="34" font-weight="700" fill="#38bdf8" text-anchor="middle">-18.4°C</text>
+  <text x="660" y="315" font-family="sans-serif" font-size="16" font-weight="700" fill="#ffb380" text-anchor="middle">COLD ROOM · ACTIVE</text>
+  <circle cx="615" cy="365" r="14" fill="#22c55e"/>
+  <circle cx="660" cy="365" r="14" fill="#2371ff"/>
+  <circle cx="705" cy="365" r="14" fill="#ff6600"/>
+</svg>

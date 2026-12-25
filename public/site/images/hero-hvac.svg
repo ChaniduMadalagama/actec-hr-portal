@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#111633"/>
+      <stop offset="55%" stop-color="#1b2754"/>
+      <stop offset="100%" stop-color="#0f4bc2"/>
+    </linearGradient>
+    <linearGradient id="unit" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#dfe7f4"/>
+    </linearGradient>
+    <linearGradient id="airflow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#bg)"/>
+  <g stroke="#ffffff" stroke-opacity="0.06" stroke-width="1">
+    <path d="M0 150H1600M0 300H1600M0 450H1600M0 600H1600M0 750H1600"/>
+    <path d="M250 0V900M500 0V900M750 0V900M1000 0V900M1250 0V900M1500 0V900"/>
+  </g>
+  <circle cx="1220" cy="430" r="340" fill="#2371ff" fill-opacity="0.18"/>
+  <circle cx="1220" cy="430" r="240" fill="none" stroke="#ff6600" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="10 10"/>
+  <!-- Modern Split Inverter AC Indoor Unit -->
+  <g transform="translate(880, 170)">
+    <rect x="0" y="0" width="580" height="175" rx="22" fill="url(#unit)" stroke="#b8c7de" stroke-width="3"/>
+    <rect x="28" y="122" width="524" height="24" rx="8" fill="#1d284b"/>
+    <line x1="40" y1="134" x2="540" y2="134" stroke="#60a5fa" stroke-width="3"/>
+    <rect x="465" y="42" width="76" height="34" rx="6" fill="#151735"/>
+    <text x="503" y="66" font-family="sans-serif" font-size="20" font-weight="700" fill="#38bdf8" text-anchor="middle">18°C</text>
+    <circle cx="445" cy="59" r="6" fill="#22c55e"/>
+    <!-- Cool airflow waves -->
+    <path d="M80 175 C 60 280, 10 360, -40 450" fill="none" stroke="url(#airflow)" stroke-width="14" stroke-linecap="round"/>
+    <path d="M210 175 C 190 290, 150 380, 95 480" fill="none" stroke="url(#airflow)" stroke-width="14" stroke-linecap="round"/>
+    <path d="M350 175 C 340 295, 310 390, 260 495" fill="none" stroke="url(#airflow)" stroke-width="14" stroke-linecap="round"/>
+    <path d="M480 175 C 485 295, 470 395, 430 500" fill="none" stroke="url(#airflow)" stroke-width="14" stroke-linecap="round"/>
+  </g>
+  <!-- Outdoor VRF Condenser & Digital Manifold Gauge -->
+  <g transform="translate(970, 445)">
+    <rect x="0" y="0" width="360" height="280" rx="14" fill="#eef3f9" stroke="#9fb2ce" stroke-width="4"/>
+    <circle cx="135" cy="140" r="94" fill="#151735" stroke="#cbd5e1" stroke-width="6"/>
+    <circle cx="135" cy="140" r="24" fill="#ff6600"/>
+    <g stroke="#64748b" stroke-width="4">
+      <line x1="135" y1="46" x2="135" y2="234"/>
+      <line x1="41" y1="140" x2="229" y2="140"/>
+      <line x1="68" y1="73" x2="202" y2="207"/>
+      <line x1="202" y1="73" x2="68" y2="207"/>
+    </g>
+    <rect x="255" y="34" width="76" height="210" rx="6" fill="#dce5f2"/>
+    <rect x="270" y="52" width="46" height="14" rx="3" fill="#2371ff"/>
+    <rect x="270" y="78" width="46" height="8" rx="3" fill="#94a3b8"/>
+    <rect x="270" y="96" width="46" height="8" rx="3" fill="#94a3b8"/>
+    <!-- Digital Pressure Gauge Overlay -->
+    <g transform="translate(320, 75)">
+      <rect x="0" y="0" width="165" height="185" rx="16" fill="#151735" stroke="#ff6600" stroke-width="5"/>
+      <rect x="18" y="22" width="129" height="72" rx="6" fill="#0b2545"/>
+      <text x="82" y="54" font-family="monospace" font-size="22" font-weight="700" fill="#38bdf8" text-anchor="middle">118 PSI</text>
+      <text x="82" y="80" font-family="sans-serif" font-size="13" fill="#93c5fd" text-anchor="middle">R32 · OPTIMAL</text>
+      <circle cx="48" cy="136" r="18" fill="#2371ff"/>
+      <circle cx="116" cy="136" r="18" fill="#ff6600"/>
+    </g>
+  </g>
+</svg>
