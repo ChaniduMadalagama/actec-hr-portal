@@ -2357,3 +2357,39 @@ textarea.kck-pill-input {
         padding: 26px 20px;
     }
 }
+
+/* ==========================================================================
+   Core Web Vitals & Rendering Speed Optimizations (LCP, CLS, Paint Cost)
+   ========================================================================== */
+.material-symbols-outlined {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    overflow: hidden;
+    vertical-align: middle;
+}
+.kck-hero__bg-img,
+.kck-page-banner__bg-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scale(1.01);
+    transition: transform 7s ease-out;
+}
+.kck-hero__slide.is-active .kck-hero__bg-img {
+    transform: scale(1.07);
+}
+/* Skip offscreen layout & paint work for below-the-fold homepage sections */
+.kck-services,
+.kck-estimate,
+.kck-team,
+.kck-projects,
+.kck-why,
+.kck-packages,
+.kck-testimonials,
+.kck-footer {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 640px;
+}

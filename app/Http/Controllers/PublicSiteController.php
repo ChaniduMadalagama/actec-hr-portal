@@ -3,76 +3,121 @@
 namespace App\Http\Controllers;
 
 use App\Services\SiteContentService;
-use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 class PublicSiteController extends Controller
 {
-    public function home(SiteContentService $content): View
+    public function home(Request $request, SiteContentService $content): Response
     {
-        return view('site.home', ['site' => $content->getHomeContent()]);
+        return $this->cachedView($request, $content, 'site.home', [
+            'site' => $content->getHomeContent(),
+        ]);
     }
 
-    public function about(SiteContentService $content): View
+    public function about(Request $request, SiteContentService $content): Response
     {
-        return view('site.about', ['site' => $content->getHomeContent()]);
+        return $this->cachedView($request, $content, 'site.about', [
+            'site' => $content->getHomeContent(),
+        ]);
     }
 
-    public function whyChoose(SiteContentService $content): View
+    public function whyChoose(Request $request, SiteContentService $content): Response
     {
-        return view('site.why-choose', ['site' => $content->getHomeContent()]);
+        return $this->cachedView($request, $content, 'site.why-choose', [
+            'site' => $content->getHomeContent(),
+        ]);
     }
 
-    public function services(SiteContentService $content): View
+    public function services(Request $request, SiteContentService $content): Response
     {
-        return view('site.services', ['site' => $content->getHomeContent()]);
+        return $this->cachedView($request, $content, 'site.services', [
+            'site' => $content->getHomeContent(),
+        ]);
     }
 
-    public function serviceDetails(SiteContentService $content, ?string $slug = null): View
+    public function serviceDetails(Request $request, SiteContentService $content, ?string $slug = null): Response
     {
-        return view('site.service-details', [
+        return $this->cachedView($request, $content, 'site.service-details', [
             'site' => $content->getHomeContent(),
             'service' => $content->getServiceBySlug($slug),
         ]);
     }
 
-    public function projects(SiteContentService $content): View
+    public function projects(Request $request, SiteContentService $content): Response
     {
-        return view('site.projects', ['site' => $content->getHomeContent()]);
+        return $this->cachedView($request, $content, 'site.projects', [
+            'site' => $content->getHomeContent(),
+        ]);
     }
 
-    public function projectDetails(SiteContentService $content, ?string $slug = null): View
+    public function projectDetails(Request $request, SiteContentService $content, ?string $slug = null): Response
     {
-        return view('site.project-details', [
+        return $this->cachedView($request, $content, 'site.project-details', [
             'site' => $content->getHomeContent(),
             'project' => $content->getProjectBySlug($slug),
         ]);
     }
 
-    public function team(SiteContentService $content): View
+    public function team(Request $request, SiteContentService $content): Response
     {
-        return view('site.team', ['site' => $content->getHomeContent()]);
+        return $this->cachedView($request, $content, 'site.team', [
+            'site' => $content->getHomeContent(),
+        ]);
     }
 
-    public function teamDetails(SiteContentService $content, ?string $slug = null): View
+    public function teamDetails(Request $request, SiteContentService $content, ?string $slug = null): Response
     {
-        return view('site.team-details', [
+        return $this->cachedView($request, $content, 'site.team-details', [
             'site' => $content->getHomeContent(),
             'member' => $content->getTeamMemberBySlug($slug),
         ]);
     }
 
-    public function pricing(SiteContentService $content): View
+    public function pricing(Request $request, SiteContentService $content): Response
     {
-        return view('site.pricing', ['site' => $content->getHomeContent()]);
+        return $this->cachedView($request, $content, 'site.pricing', [
+            'site' => $content->getHomeContent(),
+        ]);
     }
 
-    public function faq(SiteContentService $content): View
+    public function faq(Request $request, SiteContentService $content): Response
     {
-        return view('site.faq', ['site' => $content->getHomeContent()]);
+        return $this->cachedView($request, $content, 'site.faq', [
+            'site' => $content->getHomeContent(),
+        ]);
     }
 
-    public function contact(SiteContentService $content): View
+    public function contact(Request $request, SiteContentService $content): Response
     {
-        return view('site.contact', ['site' => $content->getHomeContent()]);
+        return $this->cachedView($request, $content, 'site.contact', [
+            'site' => $content->getHomeContent(),
+        ]);
+    }
+
+    private function cachedView(Request $request, SiteContentService $content, string $view, array $data): Response
+    {
+        $versionSeed = implode('|', [
+            $view,
+            $request->getPathInfo(),
+            $content->getLastUpdatedAt() ?? 'defaults',
+            (string) (@filemtime(public_path('site/site.css')) ?: 1),
+            (string) (@filemtime(public_path('site/site.js')) ?: 1),
+        ]);
+        $etag = '"' . substr(sha1($versionSeed), 0, 20) . '"';
+
+        $response = response('');
+        $response->setEtag($etag);
+        $response->header('Cache-Control', 'public, max-age=0, must-revalidate');
+
+        if ($response->isNotModified($request)) {
+            return $response;
+        }
+
+        $html = view($view, $data)->render();
+
+        return response($html, 200)
+            ->setEtag($etag)
+            ->header('Cache-Control', 'public, max-age=0, must-revalidate');
     }
 }

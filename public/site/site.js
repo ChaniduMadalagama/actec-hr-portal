@@ -1,4 +1,4 @@
-/* KCK Ref & Air Conditioners — Public Site Interactions */
+/* KCK Ref & Air Conditioners — Public Site Interactions & Live Inquiry Submission */
 (() => {
     // 1. Mobile Navigation Toggle
     const menuBtn = document.getElementById('kckMenuToggle');
@@ -48,7 +48,7 @@
                 const target = Number(el.dataset.counterTarget || 0);
                 const suffix = el.dataset.counterSuffix || '';
                 const start = performance.now();
-                const duration = 1100;
+                const duration = 1000;
 
                 function tick(now) {
                     const progress = Math.min(1, (now - start) / duration);
@@ -59,7 +59,7 @@
                 requestAnimationFrame(tick);
                 obs.unobserve(el);
             });
-        }, { threshold: 0.35 });
+        }, { threshold: 0.3 });
         counters.forEach(el => observer.observe(el));
     }
 
@@ -84,8 +84,8 @@
             if (serviceTitle) serviceTitle.textContent = tab.dataset.title || '';
             if (serviceSummary) serviceSummary.textContent = tab.dataset.summary || '';
             if (serviceCta) {
-                serviceCta.textContent = tab.dataset.ctaLabel || 'Book This Service';
-                serviceCta.setAttribute('href', tab.dataset.ctaHref || '#estimate');
+                serviceCta.textContent = `${tab.dataset.ctaLabel || 'Service Details'} →`;
+                serviceCta.setAttribute('href', tab.dataset.ctaHref || '/services');
             }
             if (serviceBullets && tab.dataset.bullets) {
                 try {
@@ -106,7 +106,7 @@
         });
     });
 
-    // 5. Recent Projects Filter + Native Lightbox Dialog
+    // 5. Recent Projects Filter
     const filterBtns = Array.from(document.querySelectorAll('[data-project-filter]'));
     const projectCards = Array.from(document.querySelectorAll('[data-project-category]'));
     filterBtns.forEach(btn => {
@@ -119,24 +119,6 @@
         });
     });
 
-    const projectDialog = document.getElementById('kckProjectDialog');
-    if (projectDialog) {
-        projectCards.forEach(card => {
-            card.addEventListener('click', () => {
-                document.getElementById('kckDialogImg').src = card.dataset.image || '';
-                document.getElementById('kckDialogImg').alt = card.dataset.title || '';
-                document.getElementById('kckDialogCat').textContent = card.dataset.catLabel || '';
-                document.getElementById('kckDialogTitle').textContent = card.dataset.title || '';
-                document.getElementById('kckDialogLoc').textContent = card.dataset.location || '';
-                document.getElementById('kckDialogSummary').textContent = card.dataset.summary || '';
-                projectDialog.showModal();
-            });
-        });
-        projectDialog.addEventListener('click', event => {
-            if (event.target === projectDialog) projectDialog.close();
-        });
-    }
-
     // 6. Testimonials Carousel
     const reviewSlides = Array.from(document.querySelectorAll('[data-review-slide]'));
     let reviewIdx = 0;
@@ -148,30 +130,73 @@
     document.getElementById('kckReviewPrev')?.addEventListener('click', () => showReview(reviewIdx - 1));
     document.getElementById('kckReviewNext')?.addEventListener('click', () => showReview(reviewIdx + 1));
 
-    // 7. Free Estimate Form Handler (Client feedback ready for Phase 2 backend endpoint)
+    // 7. FAQ Accordion
+    document.querySelectorAll('[data-faq-item]').forEach(item => {
+        const btn = item.querySelector('.kck-faq-q');
+        const panel = item.querySelector('.kck-faq-a');
+        if (!btn || !panel) return;
+        btn.addEventListener('click', () => {
+            const isOpen = item.classList.toggle('is-open');
+            btn.setAttribute('aria-expanded', String(isOpen));
+            panel.hidden = !isOpen;
+        });
+    });
+
+    // 8. Live Inquiry Submission to Backend Admin Dashboard (`POST /api/v1/public/inquiries`)
+    async function submitInquiryForm(form, feedbackEl) {
+        const submitBtn = form.querySelector('[type="submit"]');
+        const fd = new FormData(form);
+        const payload = Object.fromEntries(fd.entries());
+        payload.source_page = window.location.pathname;
+
+        if (submitBtn) submitBtn.disabled = true;
+        try {
+            const res = await fetch('/api/v1/public/inquiries', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                },
+                body: JSON.stringify(payload),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.message || 'Could not submit inquiry.');
+            if (feedbackEl) {
+                feedbackEl.textContent = data.message || 'Thank you! Your request has been sent to the KCK dispatch desk.';
+                feedbackEl.hidden = false;
+            }
+            form.reset();
+        } catch (err) {
+            if (feedbackEl) {
+                feedbackEl.textContent = err.message || 'Please call our 24/7 hotline directly.';
+                feedbackEl.hidden = false;
+            }
+        } finally {
+            if (submitBtn) submitBtn.disabled = false;
+        }
+    }
+
     const estimateForm = document.getElementById('kckEstimateForm');
-    const estimateFeedback = document.getElementById('kckEstimateFeedback');
-    if (estimateForm && estimateFeedback) {
-        estimateForm.addEventListener('submit', event => {
-            event.preventDefault();
-            const formData = new FormData(estimateForm);
-            const name = String(formData.get('name') || 'Customer').trim();
-            const service = String(formData.get('service') || 'AC Service').trim();
-            estimateFeedback.textContent =
-                `Thank you, ${name}! Your request for "${service}" has been recorded. Our dispatch desk will call you shortly.`;
-            estimateFeedback.hidden = false;
-            estimateForm.reset();
+    if (estimateForm) {
+        estimateForm.addEventListener('submit', e => {
+            e.preventDefault();
+            submitInquiryForm(estimateForm, document.getElementById('kckEstimateFeedback'));
         });
     }
 
-    // 8. Newsletter / Callback Mini-Form
+    document.querySelectorAll('[data-kck-inquiry-form]').forEach(form => {
+        form.addEventListener('submit', e => {
+            e.preventDefault();
+            const feedback = form.parentElement?.querySelector('.kck-form-feedback') || form.nextElementSibling;
+            submitInquiryForm(form, feedback);
+        });
+    });
+
     const newsForm = document.getElementById('kckNewsletterForm');
-    const newsMsg = document.getElementById('kckNewsletterMsg');
-    if (newsForm && newsMsg) {
-        newsForm.addEventListener('submit', event => {
-            event.preventDefault();
-            newsMsg.hidden = false;
-            newsForm.reset();
+    if (newsForm) {
+        newsForm.addEventListener('submit', e => {
+            e.preventDefault();
+            submitInquiryForm(newsForm, document.getElementById('kckNewsletterMsg'));
         });
     }
 
@@ -185,38 +210,8 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
         });
     }
-})();
 
-/* Multi-Page Interactions: FAQ Accordion, Inquiry Forms, Image Fallback */
-(() => {
-    // FAQ Accordion
-    document.querySelectorAll('[data-faq-item]').forEach(item => {
-        const btn = item.querySelector('.kck-faq-q');
-        const panel = item.querySelector('.kck-faq-a');
-        if (!btn || !panel) return;
-        btn.addEventListener('click', () => {
-            const isOpen = item.classList.toggle('is-open');
-            btn.setAttribute('aria-expanded', String(isOpen));
-            panel.hidden = !isOpen;
-        });
-    });
-
-    // Generic Inquiry / Contact Forms across Service Details, Team Details, Contact Page
-    document.querySelectorAll('[data-kck-inquiry-form]').forEach(form => {
-        form.addEventListener('submit', event => {
-            event.preventDefault();
-            const feedback = form.parentElement?.querySelector('.kck-form-feedback') || form.nextElementSibling;
-            const fd = new FormData(form);
-            const name = String(fd.get('name') || 'Customer').trim();
-            if (feedback) {
-                feedback.textContent = `Thank you, ${name}! Your message has been received by KCK Ref & Air Conditioners. Our engineering desk will respond shortly.`;
-                feedback.hidden = false;
-            }
-            form.reset();
-        });
-    });
-
-    // Graceful Image Fallback if an external stock photo fails to load
+    // 10. Graceful Image Fallback
     document.querySelectorAll('img').forEach(img => {
         img.addEventListener('error', () => {
             if (!img.dataset.fallbackApplied) {

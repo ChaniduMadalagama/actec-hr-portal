@@ -24,9 +24,9 @@
                         <path d="M12 2a10 10 0 0 0-10 10h4a6 6 0 0 1 6-6V2Z" fill="#ff6600"/>
                         <path d="M12 2v4a6 6 0 0 1 6 6h4A10 10 0 0 0 12 2Z" fill="#2371ff"/>
                     </svg>
-                    <span>Core Features</span>
+                    <span>{{ $why['core_eyebrow'] ?? 'Core Features' }}</span>
                 </div>
-                <h2 class="kck-section-title">Making cooling technology work reliably for you</h2>
+                <h2 class="kck-section-title">{{ $why['core_title'] ?? 'Making cooling technology work reliably for you' }}</h2>
                 <p class="kck-prose-p">{{ $why['description'] ?? '' }}</p>
                 <div style="margin-top: 28px;">
                     <a class="kck-btn kck-btn--blue" href="{{ url('/contact') }}">

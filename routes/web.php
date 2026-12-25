@@ -72,6 +72,8 @@ Route::get('/settings', function () {
     return view('settings');
 });
 
+Route::view('/website-cms', 'website_cms')->name('admin.website-cms');
+
 Route::get('/analytics', function () {
     return view('analytics');
 });

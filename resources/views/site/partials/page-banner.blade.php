@@ -1,9 +1,25 @@
 @php
-    $bgImage = $image ?? ($site['page_banners']['default_image'] ?? '');
+    $bgImage = $image ?? ($site['page_banners']['default_image'] ?? '/site/images/hero-hvac.svg');
 @endphp
 
+@if(!empty($bgImage))
+    @push('preload')
+        <link rel="preload" as="image" href="{{ $bgImage }}" fetchpriority="high">
+    @endpush
+@endif
+
 <section class="kck-page-banner" aria-label="Page header">
-    <div class="kck-page-banner__bg" style="background-image: url('{{ $bgImage }}');"></div>
+    <img
+        class="kck-page-banner__bg-img"
+        src="{{ $bgImage }}"
+        alt=""
+        aria-hidden="true"
+        width="1600"
+        height="480"
+        fetchpriority="high"
+        loading="eager"
+        decoding="sync"
+    >
     <div class="kck-page-banner__overlay"></div>
     <div class="kck-page-banner__inner">
         <h1 class="kck-page-banner__title">{{ $title ?? 'KCK SERVICES' }}</h1>

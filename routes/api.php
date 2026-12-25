@@ -1,10 +1,11 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\v1\AuthController;
-use App\Http\Controllers\Api\v1\AdminController;
 use App\Http\Controllers\Api\v1\AdminAccountController;
+use App\Http\Controllers\Api\v1\AdminController;
+use App\Http\Controllers\Api\v1\AuthController;
 use App\Http\Controllers\Api\v1\TechnicianController;
+use App\Http\Controllers\Api\v1\WebsiteCmsController;
 
 /*
 |--------------------------------------------------------------------------
@@ -13,6 +14,10 @@ use App\Http\Controllers\Api\v1\TechnicianController;
 */
 
 Route::prefix('v1')->group(function () {
+
+    // Public Website Inquiry Submission (Rate-limited)
+    Route::post('public/inquiries', [WebsiteCmsController::class, 'submitPublicInquiry'])
+        ->middleware('throttle:12,1');
 
     // Authentication Module
     Route::prefix('auth')->group(function () {
@@ -42,6 +47,14 @@ Route::prefix('v1')->group(function () {
         
         Route::get('leaves', [\App\Http\Controllers\Api\V1\LeaveRequestController::class, 'index']);
         Route::post('leaves/{id}/status', [\App\Http\Controllers\Api\V1\LeaveRequestController::class, 'updateStatus']);
+
+        // Website Content Manager (CMS)
+        Route::get('cms/content', [WebsiteCmsController::class, 'show']);
+        Route::put('cms/content', [WebsiteCmsController::class, 'update']);
+        Route::post('cms/upload', [WebsiteCmsController::class, 'uploadImage']);
+        Route::post('cms/reset', [WebsiteCmsController::class, 'reset']);
+        Route::patch('cms/inquiries/{id}', [WebsiteCmsController::class, 'updateInquiry']);
+        Route::delete('cms/inquiries/{id}', [WebsiteCmsController::class, 'destroyInquiry']);
 
         // Teams
         Route::apiResource('teams', \App\Http\Controllers\Api\V1\TeamController::class);

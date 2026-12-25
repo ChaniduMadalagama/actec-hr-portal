@@ -21,13 +21,17 @@
             <div>
                 <h3>Quick Links</h3>
                 <ul class="kck-footer__links">
-                    <li><a href="{{ url('/about') }}">_ About Company</a></li>
-                    <li><a href="{{ url('/services') }}">_ Our Services</a></li>
-                    <li><a href="{{ url('/projects') }}">_ Recent Projects</a></li>
-                    <li><a href="{{ url('/team') }}">_ Our Technicians</a></li>
-                    <li><a href="{{ url('/pricing') }}">_ Maintenance Plans</a></li>
-                    <li><a href="{{ url('/faq') }}">_ Client FAQ</a></li>
-                    <li><a href="{{ url('/contact') }}">_ Contact &amp; Estimate</a></li>
+                    @foreach($footer['quick_links'] ?? [
+                        ['label' => 'About Company', 'href' => '/about'],
+                        ['label' => 'Our Services', 'href' => '/services'],
+                        ['label' => 'Recent Projects', 'href' => '/projects'],
+                        ['label' => 'Our Technicians', 'href' => '/team'],
+                        ['label' => 'Maintenance Plans', 'href' => '/pricing'],
+                        ['label' => 'Client FAQ', 'href' => '/faq'],
+                        ['label' => 'Contact & Estimate', 'href' => '/contact'],
+                    ] as $qLink)
+                        <li><a href="{{ url($qLink['href'] ?? '/') }}">_ {{ $qLink['label'] ?? '' }}</a></li>
+                    @endforeach
                 </ul>
             </div>
 
@@ -62,8 +66,8 @@
             </div>
 
             <div>
-                <h3>Quick Callback</h3>
-                <p>Leave your phone or email for maintenance reminders and seasonal AC service offers.</p>
+                <h3>{{ $footer['callback_title'] ?? 'Quick Callback' }}</h3>
+                <p>{{ $footer['callback_text'] ?? 'Leave your phone or email for maintenance reminders and seasonal AC service offers.' }}</p>
                 <form id="kckNewsletterForm" class="kck-newsletter">
                     <input type="text" name="contact" placeholder="Email or Phone Number" aria-label="Email or Phone Number" required>
                     <button type="submit" class="kck-btn kck-btn--orange kck-btn--rect" style="width: 100%;">Subscribe Now</button>

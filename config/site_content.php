@@ -125,6 +125,11 @@ return [
         'cta_label' => 'View All Services',
         'cta_href' => '/services',
         'statement_banner' => 'Getting the job done right — from single residential inverter units to 24/7 industrial cold rooms across Sri Lanka.',
+        'brochures_text' => 'Request our engineering specifications and annual maintenance rate card.',
+        'brochures' => [
+            ['label' => 'Company Profile & Specs', 'href' => '/contact', 'icon' => 'picture_as_pdf'],
+            ['label' => 'AMC Service Packages', 'href' => '/pricing', 'icon' => 'description'],
+        ],
         'items' => [
             [
                 'slug' => 'ac-repair-diagnostics',
@@ -450,6 +455,11 @@ return [
         'is_visible' => true,
         'eyebrow' => 'Latest Projects',
         'title' => 'Our Recent Projects',
+        'survey_title' => 'Request a Project Site Survey',
+        'survey_text' => 'Planning an office VRF installation, hotel AC retrofit, or commercial walk-in cold room?',
+        'survey_cta' => 'Book Engineering Survey',
+        'emergency_title' => '24/7 Emergency Breakdown Hotline',
+        'emergency_text' => 'Immediate dispatch for commercial chillers, cold storage, and AC failures.',
         'categories' => [
             'all' => 'Show All',
             'installation' => 'Installation',
@@ -656,6 +666,8 @@ return [
         'is_visible' => true,
         'eyebrow' => 'Why Choose Us',
         'title' => 'Engineered cooling for homes, offices & cold chains',
+        'core_eyebrow' => 'Core Features',
+        'core_title' => 'Making cooling technology work reliably for you',
         'description' => 'We don’t send unverified subcontractors. Every KCK dispatch is handled by uniformed, GPS-tracked staff technicians trained in modern inverter electronics and industrial refrigeration.',
         'image' => 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=1000&q=80',
         'items' => [
@@ -855,6 +867,17 @@ return [
 
     'footer' => [
         'about_text' => 'KCK Ref & Air Conditioners delivers certified residential AC servicing, commercial VRF/split installations, and industrial cold-room refrigeration engineering across Sri Lanka.',
+        'callback_title' => 'Quick Callback',
+        'callback_text' => 'Leave your phone or email for maintenance reminders and seasonal AC service offers.',
+        'quick_links' => [
+            ['label' => 'About Company', 'href' => '/about'],
+            ['label' => 'Our Services', 'href' => '/services'],
+            ['label' => 'Recent Projects', 'href' => '/projects'],
+            ['label' => 'Our Technicians', 'href' => '/team'],
+            ['label' => 'Maintenance Plans', 'href' => '/pricing'],
+            ['label' => 'Client FAQ', 'href' => '/faq'],
+            ['label' => 'Contact & Estimate', 'href' => '/contact'],
+        ],
         'services_links' => [
             'AC Repair & Diagnostics',
             'Inverter AC Installation',

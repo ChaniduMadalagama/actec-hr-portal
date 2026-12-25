@@ -62,15 +62,15 @@
 
             <div class="kck-split-band">
                 <div class="kck-split-band__left">
-                    <h3>Request a Project Site Survey</h3>
-                    <p style="color: #c5cee0; margin-bottom: 18px;">Planning an office VRF installation, hotel AC retrofit, or commercial walk-in cold room?</p>
+                    <h3>{{ $projects['survey_title'] ?? 'Request a Project Site Survey' }}</h3>
+                    <p style="color: #c5cee0; margin-bottom: 18px;">{{ $projects['survey_text'] ?? 'Planning an office VRF installation, hotel AC retrofit, or commercial walk-in cold room?' }}</p>
                     <a class="kck-btn kck-btn--blue" href="{{ url('/contact') }}">
-                        <span>Book Engineering Survey</span>
+                        <span>{{ $projects['survey_cta'] ?? 'Book Engineering Survey' }}</span>
                     </a>
                 </div>
                 <div class="kck-split-band__right">
-                    <h3>24/7 Emergency Breakdown Hotline</h3>
-                    <p style="margin-bottom: 10px;">Immediate dispatch for commercial chillers, cold storage, and AC failures.</p>
+                    <h3>{{ $projects['emergency_title'] ?? '24/7 Emergency Breakdown Hotline' }}</h3>
+                    <p style="margin-bottom: 10px;">{{ $projects['emergency_text'] ?? 'Immediate dispatch for commercial chillers, cold storage, and AC failures.' }}</p>
                     <a href="tel:{{ preg_replace('/\s+/', '', $topbar['emergency_phone'] ?? '+94773652560') }}" style="font-family: var(--kck-font-display); font-size: 34px; font-weight: 800; color: #ffffff;">
                         {{ $topbar['emergency_phone'] ?? '+94 77 365 2560' }}
                     </a>

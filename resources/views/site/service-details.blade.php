@@ -67,15 +67,16 @@
 
                 <div class="kck-side-card kck-side-card--dark">
                     <h4>Service <span>Brochures</span></h4>
-                    <p style="font-size: 14px; color: #c5cee0; margin-bottom: 12px;">Request our engineering specifications and annual maintenance rate card.</p>
-                    <a class="kck-doc-btn" href="{{ url('/contact') }}">
-                        <span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span>
-                        <span>Company Profile &amp; Specs</span>
-                    </a>
-                    <a class="kck-doc-btn" href="{{ url('/pricing') }}">
-                        <span class="material-symbols-outlined" aria-hidden="true">description</span>
-                        <span>AMC Service Packages</span>
-                    </a>
+                    <p style="font-size: 14px; color: #c5cee0; margin-bottom: 12px;">{{ $site['services']['brochures_text'] ?? 'Request our engineering specifications and annual maintenance rate card.' }}</p>
+                    @foreach($site['services']['brochures'] ?? [
+                        ['label' => 'Company Profile & Specs', 'href' => '/contact', 'icon' => 'picture_as_pdf'],
+                        ['label' => 'AMC Service Packages', 'href' => '/pricing', 'icon' => 'description'],
+                    ] as $doc)
+                        <a class="kck-doc-btn" href="{{ url($doc['href'] ?? '/contact') }}">
+                            <span class="material-symbols-outlined" aria-hidden="true">{{ $doc['icon'] ?? 'description' }}</span>
+                            <span>{{ $doc['label'] ?? 'Brochure' }}</span>
+                        </a>
+                    @endforeach
                 </div>
             </aside>
 
