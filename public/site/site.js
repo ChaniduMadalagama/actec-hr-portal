@@ -186,3 +186,43 @@
         });
     }
 })();
+
+/* Multi-Page Interactions: FAQ Accordion, Inquiry Forms, Image Fallback */
+(() => {
+    // FAQ Accordion
+    document.querySelectorAll('[data-faq-item]').forEach(item => {
+        const btn = item.querySelector('.kck-faq-q');
+        const panel = item.querySelector('.kck-faq-a');
+        if (!btn || !panel) return;
+        btn.addEventListener('click', () => {
+            const isOpen = item.classList.toggle('is-open');
+            btn.setAttribute('aria-expanded', String(isOpen));
+            panel.hidden = !isOpen;
+        });
+    });
+
+    // Generic Inquiry / Contact Forms across Service Details, Team Details, Contact Page
+    document.querySelectorAll('[data-kck-inquiry-form]').forEach(form => {
+        form.addEventListener('submit', event => {
+            event.preventDefault();
+            const feedback = form.parentElement?.querySelector('.kck-form-feedback') || form.nextElementSibling;
+            const fd = new FormData(form);
+            const name = String(fd.get('name') || 'Customer').trim();
+            if (feedback) {
+                feedback.textContent = `Thank you, ${name}! Your message has been received by KCK Ref & Air Conditioners. Our engineering desk will respond shortly.`;
+                feedback.hidden = false;
+            }
+            form.reset();
+        });
+    });
+
+    // Graceful Image Fallback if an external stock photo fails to load
+    document.querySelectorAll('img').forEach(img => {
+        img.addEventListener('error', () => {
+            if (!img.dataset.fallbackApplied) {
+                img.dataset.fallbackApplied = '1';
+                img.src = '/site/images/service-ac.svg';
+            }
+        });
+    });
+})();

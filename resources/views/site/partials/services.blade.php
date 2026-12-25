@@ -1,7 +1,8 @@
 @php
     $services = $site['services'] ?? [];
-    $items = $services['items'] ?? [];
+    $items = array_slice($services['items'] ?? [], 0, 4);
     $first = $items[0] ?? [];
+    $firstHref = !empty($first['slug']) ? url('/services/' . $first['slug']) : url($first['cta_href'] ?? '/services');
 @endphp
 
 @if(!empty($items))
@@ -20,14 +21,17 @@
                 </div>
                 <h2 class="kck-section-title">{{ $services['title'] ?? 'Popular cooling & repair services' }}</h2>
             </div>
-            <a class="kck-btn kck-btn--orange" href="{{ $services['cta_href'] ?? '#estimate' }}">
-                <span>{{ $services['cta_label'] ?? 'Request Estimate' }}</span>
+            <a class="kck-btn kck-btn--orange" href="{{ url($services['cta_href'] ?? '/services') }}">
+                <span>{{ $services['cta_label'] ?? 'View All Services' }}</span>
             </a>
         </div>
 
         <div class="kck-services__layout">
             <div class="kck-service-tabs" role="tablist" aria-label="Service categories">
                 @foreach($items as $idx => $item)
+                    @php
+                        $detailHref = !empty($item['slug']) ? url('/services/' . $item['slug']) : url($item['cta_href'] ?? '/services');
+                    @endphp
                     <button
                         type="button"
                         role="tab"
@@ -36,17 +40,17 @@
                         data-service-tab
                         data-title="{{ $item['title'] ?? '' }}"
                         data-summary="{{ $item['summary'] ?? '' }}"
-                        data-image="{{ $item['image'] ?? '/site/images/service-ac.svg' }}"
+                        data-image="{{ $item['image'] ?? '' }}"
                         data-bullets='@json($item['bullets'] ?? [])'
-                        data-cta-label="{{ $item['cta_label'] ?? 'Book This Service' }}"
-                        data-cta-href="{{ $item['cta_href'] ?? '#estimate' }}"
+                        data-cta-label="{{ $item['cta_label'] ?? 'Service Details' }}"
+                        data-cta-href="{{ $detailHref }}"
                     >
                         <span class="kck-service-tab__icon" aria-hidden="true">
                             <span class="material-symbols-outlined">{{ $item['icon'] ?? 'ac_unit' }}</span>
                         </span>
                         <div>
                             <h3>{{ $item['short_title'] ?? $item['title'] ?? 'Service' }}</h3>
-                            <span class="kck-service-tab__hint">Click to view scope</span>
+                            <span class="kck-service-tab__hint">Click to preview scope</span>
                         </div>
                     </button>
                 @endforeach
@@ -56,7 +60,7 @@
                 <img
                     id="kckServiceImg"
                     class="kck-service-detail__img"
-                    src="{{ $first['image'] ?? '/site/images/service-ac.svg' }}"
+                    src="{{ $first['image'] ?? '' }}"
                     alt="{{ $first['title'] ?? 'HVAC Service' }}"
                 >
                 <div class="kck-service-detail__card">
@@ -70,8 +74,8 @@
                             </li>
                         @endforeach
                     </ul>
-                    <a id="kckServiceCta" class="kck-link-arrow" href="{{ $first['cta_href'] ?? '#estimate' }}">
-                        {{ $first['cta_label'] ?? 'Book This Service' }} →
+                    <a id="kckServiceCta" class="kck-link-arrow" href="{{ $firstHref }}">
+                        {{ $first['cta_label'] ?? 'Service Details' }} →
                     </a>
                 </div>
             </div>

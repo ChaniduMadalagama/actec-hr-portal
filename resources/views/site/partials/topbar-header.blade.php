@@ -1,6 +1,11 @@
 @php
     $brand = $site['brand'] ?? [];
     $topbar = $site['topbar'] ?? [];
+    $isHome = request()->is('/');
+    $isServices = request()->is('services*') || request()->is('services-details*');
+    $isProjects = request()->is('projects*') || request()->is('project-details*');
+    $isPages = request()->is('about', 'why-choose', 'team*', 'pricing', 'faq');
+    $isContact = request()->is('contact');
 @endphp
 
 <div class="kck-topbar">
@@ -50,12 +55,42 @@
     </a>
 
     <nav id="kckPrimaryNav" class="kck-nav" aria-label="Primary navigation">
-        <a href="#top">Home</a>
-        <a href="#about">About</a>
-        <a href="#services">Services</a>
-        <a href="#projects">Projects</a>
-        <a href="#packages">Packages</a>
-        <a href="#estimate">Contact</a>
+        <a href="{{ url('/') }}" class="{{ $isHome ? 'is-current' : '' }}">Home</a>
+
+        <div class="kck-nav-item" data-dropdown>
+            <a href="{{ url('/services') }}" class="{{ $isServices ? 'is-current' : '' }}">Services <span aria-hidden="true">+</span></a>
+            <div class="kck-dropdown" role="menu">
+                <a href="{{ url('/services') }}">Our Services</a>
+                <a href="{{ url('/services-details') }}">Service Details</a>
+                @foreach(array_slice($site['services']['items'] ?? [], 0, 4) as $navSrv)
+                    @if(!empty($navSrv['slug']))
+                        <a href="{{ url('/services/' . $navSrv['slug']) }}">{{ $navSrv['short_title'] ?? $navSrv['title'] }}</a>
+                    @endif
+                @endforeach
+            </div>
+        </div>
+
+        <div class="kck-nav-item" data-dropdown>
+            <a href="{{ url('/projects') }}" class="{{ $isProjects ? 'is-current' : '' }}">Project <span aria-hidden="true">+</span></a>
+            <div class="kck-dropdown" role="menu">
+                <a href="{{ url('/projects') }}">Our Projects</a>
+                <a href="{{ url('/project-details') }}">Project Details</a>
+            </div>
+        </div>
+
+        <div class="kck-nav-item" data-dropdown>
+            <a href="{{ url('/about') }}" class="{{ $isPages ? 'is-current' : '' }}">Pages <span aria-hidden="true">+</span></a>
+            <div class="kck-dropdown" role="menu">
+                <a href="{{ url('/about') }}">About Us</a>
+                <a href="{{ url('/why-choose') }}">Why Choose Us</a>
+                <a href="{{ url('/team') }}">Our Technicians</a>
+                <a href="{{ url('/team-details') }}">Technician Details</a>
+                <a href="{{ url('/pricing') }}">Pricing Plan</a>
+                <a href="{{ url('/faq') }}">FAQ</a>
+            </div>
+        </div>
+
+        <a href="{{ url('/contact') }}" class="{{ $isContact ? 'is-current' : '' }}">Contact</a>
     </nav>
 
     <div class="kck-header__cta">
@@ -68,7 +103,7 @@
                 <strong>{{ $topbar['phone'] ?? '+94 11 255 0890' }}</strong>
             </span>
         </a>
-        <a class="kck-btn kck-btn--white" href="#estimate">Free Estimate</a>
+        <a class="kck-btn kck-btn--white" href="{{ url('/contact') }}">Free Estimate</a>
     </div>
 
     <button type="button" id="kckMenuToggle" class="kck-menu-toggle" aria-expanded="false" aria-controls="kckPrimaryNav" aria-label="Toggle navigation menu">

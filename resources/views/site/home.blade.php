@@ -23,7 +23,7 @@
         @include('site.partials.why-packages', ['site' => $site])
     @endif
 
-    @if(($site['testimonials']['is_visible'] ?? true) || ($site['articles']['is_visible'] ?? true) || ($site['brands']['is_visible'] ?? true))
+    @if(($site['testimonials']['is_visible'] ?? true) || ($site['brands']['is_visible'] ?? true))
         @include('site.partials.testimonials-blog', ['site' => $site])
     @endif
 @endsection

@@ -4,13 +4,11 @@ namespace App\Services;
 
 class SiteContentService
 {
-    /**
-     * Retrieve the homepage content payload.
-     *
-     * Phase 1 serves defaults from config/site_content.php.
-     * Phase 2 CMS overrides stored in the database can be returned by
-     * resolveOverrides() to merge cleanly onto the default contract.
-     */
+    public function all(): array
+    {
+        return $this->getHomeContent();
+    }
+
     public function getHomeContent(): array
     {
         $defaults = config('site_content', []);
@@ -23,8 +21,50 @@ class SiteContentService
         return array_replace_recursive($defaults, $overrides);
     }
 
+    public function getServiceBySlug(?string $slug): array
+    {
+        $items = $this->getHomeContent()['services']['items'] ?? [];
+        if ($slug !== null && $slug !== '') {
+            foreach ($items as $item) {
+                if (($item['slug'] ?? '') === $slug) {
+                    return $item;
+                }
+            }
+        }
+
+        return $items[0] ?? [];
+    }
+
+    public function getProjectBySlug(?string $slug): array
+    {
+        $items = $this->getHomeContent()['projects']['items'] ?? [];
+        if ($slug !== null && $slug !== '') {
+            foreach ($items as $item) {
+                if (($item['slug'] ?? '') === $slug) {
+                    return $item;
+                }
+            }
+        }
+
+        return $items[0] ?? [];
+    }
+
+    public function getTeamMemberBySlug(?string $slug): array
+    {
+        $items = $this->getHomeContent()['team']['items'] ?? [];
+        if ($slug !== null && $slug !== '') {
+            foreach ($items as $item) {
+                if (($item['slug'] ?? '') === $slug) {
+                    return $item;
+                }
+            }
+        }
+
+        return $items[0] ?? [];
+    }
+
     /**
-     * Extension point for Phase 2 CMS database overrides.
+     * Phase 2 extension hook: return database-stored CMS overrides keyed by section.
      */
     protected function resolveOverrides(): array
     {

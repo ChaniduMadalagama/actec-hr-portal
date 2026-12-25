@@ -19,11 +19,15 @@
             </div>
 
             <div>
-                <h3>Our Services</h3>
+                <h3>Quick Links</h3>
                 <ul class="kck-footer__links">
-                    @foreach($footer['services_links'] ?? [] as $srv)
-                        <li><a href="#services">_ {{ is_array($srv) ? ($srv['label'] ?? '') : $srv }}</a></li>
-                    @endforeach
+                    <li><a href="{{ url('/about') }}">_ About Company</a></li>
+                    <li><a href="{{ url('/services') }}">_ Our Services</a></li>
+                    <li><a href="{{ url('/projects') }}">_ Recent Projects</a></li>
+                    <li><a href="{{ url('/team') }}">_ Our Technicians</a></li>
+                    <li><a href="{{ url('/pricing') }}">_ Maintenance Plans</a></li>
+                    <li><a href="{{ url('/faq') }}">_ Client FAQ</a></li>
+                    <li><a href="{{ url('/contact') }}">_ Contact &amp; Estimate</a></li>
                 </ul>
             </div>
 

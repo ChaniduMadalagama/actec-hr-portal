@@ -1,6 +1,5 @@
 @php
     $testimonials = $site['testimonials'] ?? [];
-    $articles = $site['articles'] ?? [];
     $brands = $site['brands'] ?? [];
 @endphp
 
@@ -9,7 +8,7 @@
     <div class="kck-container">
         <div class="kck-testimonials__grid">
             <div>
-                <img class="kck-testimonials__photo" src="{{ $testimonials['image'] ?? '/site/images/why-choose-tech.svg' }}" alt="HVAC technician inspecting refrigerant pressure" loading="lazy">
+                <img class="kck-testimonials__photo" src="{{ $testimonials['image'] ?? '' }}" alt="HVAC technician inspecting refrigerant pressure" loading="lazy">
             </div>
             <div>
                 <div class="kck-eyebrow kck-eyebrow--light">
@@ -44,47 +43,6 @@
                     </div>
                 @endif
             </div>
-        </div>
-    </div>
-</section>
-@endif
-
-@if(($articles['is_visible'] ?? true) && !empty($articles['items']))
-<section class="kck-articles">
-    <div class="kck-container">
-        <div class="kck-center-head">
-            <div class="kck-eyebrow">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="M12 2a10 10 0 0 0-10 10h4a6 6 0 0 1 6-6V2Z" fill="#ff6600"/>
-                    <path d="M12 2v4a6 6 0 0 1 6 6h4A10 10 0 0 0 12 2Z" fill="#2371ff"/>
-                </svg>
-                <span>{{ $articles['eyebrow'] ?? 'Service Guides' }}</span>
-            </div>
-            <h2 class="kck-section-title">{{ $articles['title'] ?? 'Cooling tips & maintenance insights' }}</h2>
-        </div>
-
-        <div class="kck-articles__grid">
-            @foreach($articles['items'] as $post)
-                <article class="kck-article">
-                    <div class="kck-article__media">
-                        <img src="{{ $post['image'] ?? '/site/images/service-ac.svg' }}" alt="{{ $post['title'] ?? '' }}" loading="lazy">
-                        <div class="kck-article__date">
-                            <strong>{{ $post['date_day'] ?? '15' }}</strong>
-                            <span>{{ $post['date_month'] ?? 'Dec' }}</span>
-                        </div>
-                    </div>
-                    <div class="kck-article__body">
-                        <div class="kck-article__meta">
-                            {{ $post['category'] ?? 'HVAC Care' }} · {{ $post['author'] ?? 'KCK Engineering' }}
-                        </div>
-                        <h3>{{ $post['title'] ?? '' }}</h3>
-                        <p>{{ $post['excerpt'] ?? '' }}</p>
-                        <div>
-                            <a class="kck-btn kck-btn--orange kck-btn--rect" href="#estimate">Request Consultation</a>
-                        </div>
-                    </div>
-                </article>
-            @endforeach
         </div>
     </div>
 </section>

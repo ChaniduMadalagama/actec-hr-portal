@@ -18,10 +18,14 @@
         </div>
 
         <div class="kck-team__grid">
-            @foreach($team['items'] as $member)
-                <article class="kck-member">
+            @foreach(array_slice($team['items'], 0, 4) as $member)
+                <a class="kck-member" href="{{ !empty($member['slug']) ? url('/team/' . $member['slug']) : url('/team') }}">
                     <div class="kck-member__visual">
-                        <div class="kck-member__initials" aria-hidden="true">{{ $member['initials'] ?? 'KC' }}</div>
+                        @if(!empty($member['image']))
+                            <img class="kck-member__photo" src="{{ $member['image'] }}" alt="{{ $member['name'] ?? 'Technician' }}" loading="lazy">
+                        @else
+                            <div class="kck-member__initials" aria-hidden="true">{{ $member['initials'] ?? 'KC' }}</div>
+                        @endif
                     </div>
                     <div class="kck-member__body">
                         <h3>{{ $member['name'] ?? '' }}</h3>
@@ -30,7 +34,7 @@
                             <div class="kck-member__spec">{{ $member['specialty'] }}</div>
                         @endif
                     </div>
-                </article>
+                </a>
             @endforeach
         </div>
     </div>
@@ -69,43 +73,19 @@
 
         <div class="kck-projects__grid">
             @foreach($projects['items'] as $project)
-                <article
+                <a
                     class="kck-project-card"
-                    tabindex="0"
-                    role="button"
-                    aria-label="Inspect project {{ $project['title'] ?? '' }}"
+                    href="{{ !empty($project['slug']) ? url('/projects/' . $project['slug']) : url('/project-details') }}"
                     data-project-category="{{ $project['category'] ?? 'installation' }}"
-                    data-title="{{ $project['title'] ?? '' }}"
-                    data-cat-label="{{ $project['category_label'] ?? 'Project' }}"
-                    data-location="{{ $project['location'] ?? '' }}"
-                    data-summary="{{ $project['summary'] ?? '' }}"
-                    data-image="{{ $project['image'] ?? '/site/images/about-ac-1.svg' }}"
                 >
-                    <img src="{{ $project['image'] ?? '/site/images/about-ac-1.svg' }}" alt="{{ $project['title'] ?? 'HVAC project' }}" loading="lazy">
+                    <img src="{{ $project['image'] ?? '' }}" alt="{{ $project['title'] ?? 'HVAC project' }}" loading="lazy">
                     <div class="kck-project-card__label">
                         <span class="kck-project-card__cat">{{ $project['category_label'] ?? 'HVAC' }}</span>
                         <h3>{{ $project['title'] ?? '' }}</h3>
                     </div>
-                </article>
+                </a>
             @endforeach
         </div>
     </div>
-
-    <dialog id="kckProjectDialog" class="kck-dialog" aria-labelledby="kckDialogTitle">
-        <img id="kckDialogImg" class="kck-dialog__img" src="" alt="">
-        <div class="kck-dialog__body">
-            <div class="kck-dialog__top">
-                <div>
-                    <span id="kckDialogCat" class="kck-project-card__cat"></span>
-                    <h3 id="kckDialogTitle" style="font-size: 28px; margin-top: 4px;"></h3>
-                    <p id="kckDialogLoc" style="font-size: 14px; color: var(--kck-muted); margin-top: 2px;"></p>
-                </div>
-                <form method="dialog">
-                    <button type="submit" class="kck-filter-pill">Close</button>
-                </form>
-            </div>
-            <p id="kckDialogSummary" style="margin-top: 14px;"></p>
-        </div>
-    </dialog>
 </section>
 @endif
