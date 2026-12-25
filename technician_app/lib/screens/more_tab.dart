@@ -97,21 +97,23 @@ class _MoreTabState extends State<MoreTab> {
           title: 'Change password',
           screen: const change_password_screen.ChangePasswordScreen(),
         ),
-        _destination(
-          icon: Icons.event_note_outlined,
-          title: 'Leave requests',
-          screen: const leave_application_screen.LeaveApplicationScreen(),
-        ),
-        DispatchRecord(
-          child: ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.schedule_outlined),
-            title: const Text('Weekly overtime limit'),
-            subtitle: Text(
-              '${user?.maxOtHours?.clamp(0, 40).toStringAsFixed(0) ?? '40'} hours',
+        if (user?.role != 'admin') ...[
+          _destination(
+            icon: Icons.event_note_outlined,
+            title: 'Leave requests',
+            screen: const leave_application_screen.LeaveApplicationScreen(),
+          ),
+          DispatchRecord(
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.schedule_outlined),
+              title: const Text('Weekly overtime limit'),
+              subtitle: Text(
+                '${user?.maxOtHours?.clamp(0, 40).toStringAsFixed(0) ?? '40'} hours',
+              ),
             ),
           ),
-        ),
+        ],
         ExpansionTile(
           tilePadding: EdgeInsets.zero,
           leading: const Icon(Icons.settings_ethernet_outlined),

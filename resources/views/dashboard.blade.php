@@ -10,11 +10,36 @@
 <p id="overview-error" class="message" role="status" hidden></p>
 @include('dispatch.board')
 <dl class="metrics panel" aria-label="Dispatch totals">
-    <div><dt>Active jobs</dt><dd id="activeJobsCount">–</dd></div>
-    <div><dt>Pending jobs</dt><dd id="pendingJobsCount">–</dd></div>
-    <div><dt>Completed jobs</dt><dd id="completedJobsCount">–</dd></div>
-    <div><dt>Technicians on duty</dt><dd id="onDutyTechsCount">–</dd></div>
+    <div><dt>Active jobs</dt><dd id="activeJobsCount">–</dd><span class="metric-sub">En route or in progress</span></div>
+    <div><dt>Pending jobs</dt><dd id="pendingJobsCount">–</dd><span class="metric-sub">Awaiting dispatch</span></div>
+    <div><dt>Technicians on duty</dt><dd id="onDutyTechsCount">–</dd><span class="metric-sub" id="completedJobsSub">Completed: <span id="completedJobsCount">–</span></span></div>
+    <div><dt>Credited OT / Leaves</dt><dd id="overviewOtHours" class="metric-accent">–</dd><span class="metric-sub"><a href="/time-logs">Time &amp; OT</a> · <a href="/leaves" id="overviewPendingLeaves">Leaves</a></span></div>
 </dl>
+<section class="panel" style="margin-bottom: 16px;" aria-labelledby="live-shifts-heading">
+    <div class="panel-heading">
+        <div>
+            <h2 id="live-shifts-heading">Live shifts &amp; recent time logs</h2>
+            <p>Active technicians, assigned job, shift start/end times, and credited OT</p>
+        </div>
+        <a class="button" href="/time-logs">Open time &amp; audit</a>
+    </div>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Live shifts and recent time logs">
+        <table style="min-width: 720px;">
+            <thead>
+                <tr>
+                    <th scope="col">Technician</th>
+                    <th scope="col">Job</th>
+                    <th scope="col">Start – End (SL)</th>
+                    <th scope="col" class="num-col">Worked</th>
+                    <th scope="col" class="num-col">Credited OT</th>
+                </tr>
+            </thead>
+            <tbody id="liveShiftsBody">
+                <tr><td colspan="5" class="table-message">Loading shift activity…</td></tr>
+            </tbody>
+        </table>
+    </div>
+</section>
 <section class="panel service-map-panel" aria-labelledby="map-heading">
     <div class="panel-heading">
         <div><h2 id="map-heading">Service map</h2><p id="map-site-count">Open job sites</p></div>

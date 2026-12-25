@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
-import '../services/api_service.dart';
-import '../core/theme.dart';
+import 'package:intl/intl.dart';
+
 import '../core/dispatch_widgets.dart';
+import '../core/theme.dart';
+import '../services/api_service.dart';
 
 class LeaveApplicationScreen extends StatefulWidget {
   const LeaveApplicationScreen({super.key});
@@ -12,11 +14,15 @@ class LeaveApplicationScreen extends StatefulWidget {
 
 class _LeaveApplicationScreenState extends State<LeaveApplicationScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _reasonController = TextEditingController();
+  final _dateFormat = DateFormat.yMMMd();
+
   String _leaveType = 'annual';
   DateTime? _startDate;
   DateTime? _endDate;
-  final _reasonController = TextEditingController();
-  bool _isLoading = false;
+  bool _submitting = false;
+  bool _loadingLeaves = true;
+  bool _leavesFailed = false;
   List<dynamic> _myLeaves = [];
 
   @override
@@ -25,38 +31,54 @@ class _LeaveApplicationScreenState extends State<LeaveApplicationScreen> {
     _fetchMyLeaves();
   }
 
+  @override
+  void dispose() {
+    _reasonController.dispose();
+    super.dispose();
+  }
+
   Future<void> _fetchMyLeaves() async {
-    final leaves = await ApiService.getMyLeaves();
-    if (mounted) {
+    try {
+      final leaves = await ApiService.getMyLeaves(reportErrors: true);
+      if (!mounted) return;
       setState(() {
         _myLeaves = leaves;
+        _leavesFailed = false;
+        _loadingLeaves = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _leavesFailed = true;
+        _loadingLeaves = false;
       });
     }
   }
 
-  Future<void> _selectDate(BuildContext context, bool isStart) async {
+  Future<void> _selectDate(bool isStart) async {
+    final now = DateTime.now();
+    final initial = isStart ? (_startDate ?? now) : (_endDate ?? _startDate ?? now);
     final picked = await showDatePicker(
       context: context,
-      initialDate: DateTime.now(),
-      firstDate: DateTime.now(),
+      initialDate: initial,
+      firstDate: DateTime(now.year, now.month, now.day),
       lastDate: DateTime(2101),
     );
-    if (picked != null) {
-      setState(() {
-        if (isStart) {
-          _startDate = picked;
-          if (_endDate != null && _endDate!.isBefore(_startDate!)) {
-            _endDate = _startDate;
-          }
-        } else {
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (isStart) {
+        _startDate = picked;
+        if (_endDate != null && _endDate!.isBefore(picked)) {
           _endDate = picked;
         }
-      });
-    }
+      } else {
+        _endDate = picked;
+      }
+    });
   }
 
   Future<void> _submitLeave() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_submitting || !_formKey.currentState!.validate()) return;
     if (_startDate == null || _endDate == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please select start and end dates.')),
@@ -64,23 +86,19 @@ class _LeaveApplicationScreenState extends State<LeaveApplicationScreen> {
       return;
     }
 
-    setState(() => _isLoading = true);
-
+    setState(() => _submitting = true);
     final result = await ApiService.applyForLeave(
       _leaveType,
       _startDate!.toIso8601String().split('T')[0],
       _endDate!.toIso8601String().split('T')[0],
-      _reasonController.text,
+      _reasonController.text.trim(),
     );
+    if (!mounted) return;
 
-    setState(() => _isLoading = false);
-
-    if (result['success']) {
+    setState(() => _submitting = false);
+    if (result['success'] == true) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Leave applied successfully!'),
-          backgroundColor: Colors.green,
-        ),
+        const SnackBar(content: Text('Leave application submitted.')),
       );
       _reasonController.clear();
       setState(() {
@@ -91,228 +109,180 @@ class _LeaveApplicationScreenState extends State<LeaveApplicationScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(result['message'] ?? 'Failed to apply'),
-          backgroundColor: Colors.red,
+          content: Text(result['message']?.toString() ?? 'Could not submit leave request.'),
         ),
       );
     }
   }
 
-  Widget _buildStatusBadge(String status) {
-    Color color;
-    switch (status) {
-      case 'approved':
-        color = Colors.green;
-        break;
-      case 'rejected':
-        color = Colors.red;
-        break;
-      default:
-        color = Colors.orange;
-    }
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
-      ),
-      child: Text(
-        status.toUpperCase(),
-        style: TextStyle(
-          color: color,
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
+  String _formatDate(Object? raw) {
+    final parsed = DateTime.tryParse(raw?.toString() ?? '');
+    return parsed == null ? (raw?.toString() ?? '—') : _dateFormat.format(parsed);
   }
+
+  String _capitalize(String value) =>
+      value.isEmpty ? 'Leave' : '${value[0].toUpperCase()}${value.substring(1)}';
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return Scaffold(
-      backgroundColor: AppTheme.background,
-      appBar: AppBar(
-        title: const Text('Request leave'),
-        backgroundColor: AppTheme.surface,
-        elevation: 0,
-      ),
-      body: DispatchScroll(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  DropdownButtonFormField<String>(
-                    value: _leaveType,
-                    dropdownColor: AppTheme.surface,
-                    decoration: InputDecoration(
-                      labelText: 'Leave Type',
-                      filled: true,
-                      fillColor: AppTheme.surface,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppTheme.radius),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                    style: const TextStyle(color: AppTheme.textOnSurface),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'annual',
-                        child: Text('Annual Leave'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'casual',
-                        child: Text('Casual Leave'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'medical',
-                        child: Text('Medical Leave'),
-                      ),
-                    ],
-                    onChanged: (val) => setState(() => _leaveType = val!),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: () => _selectDate(context, true),
-                          icon: const Icon(Icons.calendar_today, size: 16),
-                          label: Text(
-                            _startDate == null
-                                ? 'Start Date'
-                                : _startDate!.toLocal().toString().split(
-                                    ' ',
-                                  )[0],
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.surface,
-                            foregroundColor: AppTheme.textOnSurface,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(
-                                AppTheme.radius,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: () => _selectDate(context, false),
-                          icon: const Icon(Icons.calendar_today, size: 16),
-                          label: Text(
-                            _endDate == null
-                                ? 'End Date'
-                                : _endDate!.toLocal().toString().split(' ')[0],
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.surface,
-                            foregroundColor: AppTheme.textOnSurface,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(
-                                AppTheme.radius,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _reasonController,
-                    maxLines: 3,
-                    style: const TextStyle(color: AppTheme.textOnSurface),
-                    decoration: InputDecoration(
-                      labelText: 'Reason (Optional)',
-                      filled: true,
-                      fillColor: AppTheme.surface,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppTheme.radius),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: ElevatedButton(
-                      onPressed: _isLoading ? null : _submitLeave,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primary,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppTheme.radius),
-                        ),
-                      ),
-                      child: _isLoading
-                          ? const CircularProgressIndicator(
-                              color: AppTheme.textOnSurface,
-                            )
-                          : const Text(
-                              'Submit request',
-                              style: TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const DispatchHeading('Recent requests'),
-            if (_myLeaves.isEmpty)
-              const Text(
-                'No leave applications found.',
-                style: TextStyle(color: AppTheme.textOutline),
-              ),
-            for (var leave in _myLeaves)
-              Container(
-                // margin: const EdgeInsets.bottom(12),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppTheme.surface.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(AppTheme.radius),
-                  border: Border.all(color: AppTheme.divider),
+      appBar: AppBar(title: const Text('Leave requests')),
+      body: RefreshIndicator(
+        onRefresh: _fetchMyLeaves,
+        child: DispatchScroll(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+          const DispatchHeading(
+            'Apply for leave',
+            subtitle: 'Submit annual, casual, or medical leave for approval.',
+          ),
+          Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: _leaveType,
+                  decoration: const InputDecoration(labelText: 'Leave type'),
+                  items: const [
+                    DropdownMenuItem(value: 'annual', child: Text('Annual leave')),
+                    DropdownMenuItem(value: 'casual', child: Text('Casual leave')),
+                    DropdownMenuItem(value: 'medical', child: Text('Medical leave')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setState(() => _leaveType = value);
+                  },
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                const SizedBox(height: 12),
+                Row(
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          leave['leave_type'].toString().toUpperCase(),
-                          style: const TextStyle(
-                            color: AppTheme.textOnSurface,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        _buildStatusBadge(leave['status']),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '${leave['start_date']} to ${leave['end_date']}',
-                      style: const TextStyle(color: AppTheme.textOutline),
-                    ),
-                    if (leave['admin_notes'] != null) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        'Note: ${leave['admin_notes']}',
-                        style: const TextStyle(
-                          color: AppTheme.secondaryAccent,
-                          fontSize: 12,
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _selectDate(true),
+                        icon: const Icon(Icons.calendar_today_outlined, size: 18),
+                        label: Text(
+                          _startDate == null
+                              ? 'Start date'
+                              : _dateFormat.format(_startDate!),
                         ),
                       ),
-                    ],
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _selectDate(false),
+                        icon: const Icon(Icons.calendar_today_outlined, size: 18),
+                        label: Text(
+                          _endDate == null
+                              ? 'End date'
+                              : _dateFormat.format(_endDate!),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _reasonController,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Reason',
+                    alignLabelWithHint: true,
+                  ),
+                  validator: (value) => (value == null || value.trim().isEmpty)
+                      ? 'Please enter a reason'
+                      : null,
+                ),
+                const SizedBox(height: 16),
+                DispatchButton(
+                  label: 'Submit request',
+                  busy: _submitting,
+                  onPressed: _submitLeave,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 28),
+          const DispatchHeading('Recent requests'),
+          if (_loadingLeaves)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_leavesFailed)
+            Row(
+              children: [
+                const Expanded(child: Text('Could not load leave history.')),
+                TextButton(onPressed: _fetchMyLeaves, child: const Text('Retry')),
+              ],
+            )
+          else if (_myLeaves.isEmpty)
+            const DispatchEmptyState(
+              icon: Icons.event_available_outlined,
+              title: 'No leave requests yet',
+              description: 'Your submitted requests will appear here.',
+            )
+          else
+            for (final leave in _myLeaves)
+              DispatchRecord(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${_capitalize(leave['leave_type']?.toString() ?? 'leave')} leave',
+                              style: theme.textTheme.titleMedium,
+                            ),
+                          ),
+                          DispatchStatus(
+                            switch (leave['status']?.toString()) {
+                              'approved' => 'Approved',
+                              'rejected' => 'Rejected',
+                              _ => 'Pending',
+                            },
+                            color: switch (leave['status']?.toString()) {
+                              'approved' => AppTheme.success,
+                              'rejected' => colors.error,
+                              _ => AppTheme.warning,
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${_formatDate(leave['start_date'])} – ${_formatDate(leave['end_date'])}',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                      if ((leave['reason']?.toString() ?? '').isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(leave['reason'].toString()),
+                      ],
+                      if ((leave['admin_notes']?.toString() ?? '').isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          'Note: ${leave['admin_notes']}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
-          ],
+          const SizedBox(height: AppTheme.gutter),
+            ],
+          ),
         ),
       ),
     );

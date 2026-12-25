@@ -57,9 +57,13 @@ class ApiService {
     http.Response response;
     try {
       if (method == 'POST') {
-        response = await http.post(url, headers: requestHeaders, body: body);
+        response = await http
+            .post(url, headers: requestHeaders, body: body)
+            .timeout(const Duration(seconds: 12));
       } else {
-        response = await http.get(url, headers: requestHeaders);
+        response = await http
+            .get(url, headers: requestHeaders)
+            .timeout(const Duration(seconds: 12));
       }
     } catch (e) {
       print('❌ HTTP CONNECTION ERROR: $e');
@@ -242,27 +246,7 @@ class ApiService {
   }
 
   static Future<User?> getProfile() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('api_token');
-      if (token == null) return null;
-
-      final response = await _sendRequest(
-        'GET',
-        '/user/profile',
-        headers: {'Authorization': 'Bearer $token'},
-      );
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        final user = User.fromJson(data);
-        await prefs.setString('user_profile', jsonEncode(data));
-        return user;
-      }
-    } catch (e) {
-      print('Error fetching profile: $e');
-    }
-    return null;
+    return getCachedUser();
   }
 
   static Future<Map<String, dynamic>?> getJobDetails(int id) async {
@@ -528,7 +512,7 @@ class ApiService {
     return null;
   }
 
-  static Future<List<dynamic>> getMyTimeLogs() async {
+  static Future<List<dynamic>> getMyTimeLogs({bool reportErrors = false}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('api_token');
@@ -548,13 +532,17 @@ class ApiService {
           return decoded;
         }
       }
+      if (reportErrors) {
+        throw Exception('Could not load time logs (${response.statusCode}).');
+      }
     } catch (e) {
       print('Error fetching time logs: $e');
+      if (reportErrors) rethrow;
     }
     return [];
   }
 
-  static Future<List<dynamic>> getMyLeaves() async {
+  static Future<List<dynamic>> getMyLeaves({bool reportErrors = false}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('api_token');
@@ -570,13 +558,17 @@ class ApiService {
         final data = jsonDecode(response.body);
         return data['leaves'] ?? [];
       }
+      if (reportErrors) {
+        throw Exception('Could not load leave requests (${response.statusCode}).');
+      }
     } catch (e) {
       print('Error fetching leaves: $e');
+      if (reportErrors) rethrow;
     }
     return [];
   }
 
-  static Future<List<dynamic>> getAdminTechnicians() async {
+  static Future<List<dynamic>> getAdminTechnicians({bool reportErrors = false}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('api_token');
@@ -589,16 +581,24 @@ class ApiService {
       );
 
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        return data as List<dynamic>;
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map && decoded['data'] is List) {
+          return decoded['data'] as List<dynamic>;
+        } else if (decoded is List) {
+          return decoded;
+        }
+      }
+      if (reportErrors) {
+        throw Exception('Could not load technicians (${response.statusCode}).');
       }
     } catch (e) {
       print('Error fetching technicians: $e');
+      if (reportErrors) rethrow;
     }
     return [];
   }
 
-  static Future<List<dynamic>> getAdminTimeLogs() async {
+  static Future<List<dynamic>> getAdminTimeLogs({bool reportErrors = false}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('api_token');
@@ -618,8 +618,12 @@ class ApiService {
           return decoded;
         }
       }
+      if (reportErrors) {
+        throw Exception('Could not load admin time logs (${response.statusCode}).');
+      }
     } catch (e) {
       print('Error fetching admin time logs: $e');
+      if (reportErrors) rethrow;
     }
     return [];
   }
@@ -704,11 +708,32 @@ class ApiService {
     if (response.statusCode != 200) return false;
 
     final result = jsonDecode(response.body) as Map<String, dynamic>;
-    return result['currentStatus'] == 'on_duty';
+    final status = result['currentStatus']?.toString();
+    if (status != null) {
+      final userJson = prefs.getString('user_profile');
+      if (userJson != null) {
+        try {
+          final decoded = jsonDecode(userJson) as Map<String, dynamic>;
+          decoded['currentStatus'] = status;
+          await prefs.setString('user_profile', jsonEncode(decoded));
+        } catch (_) {}
+      }
+    }
+    return status == 'on_duty';
   }
 
   static Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('api_token');
+    if (token != null) {
+      try {
+        await _sendRequest(
+          'POST',
+          '/auth/logout',
+          headers: {'Authorization': 'Bearer $token'},
+        ).timeout(const Duration(seconds: 4));
+      } catch (_) {}
+    }
     await prefs.remove('api_token');
     await prefs.remove('user_profile');
   }

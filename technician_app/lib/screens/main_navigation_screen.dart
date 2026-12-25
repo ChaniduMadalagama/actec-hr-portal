@@ -157,6 +157,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
           if (isAdmin)
             const NavigationDestination(
               icon: Icon(Icons.event_available_outlined),
+              selectedIcon: Icon(Icons.event_available),
               label: 'Leave',
             ),
           const NavigationDestination(

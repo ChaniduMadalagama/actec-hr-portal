@@ -1,93 +1,124 @@
 @extends('layouts.dispatch')
 
 @section('title', 'Time & audit')
-@section('admin-utilities', '1')
 
 @section('header-actions')
 <a class="button primary" href="/jobs/create">+ New dispatch</a>
 @endsection
 
 @section('content')
-@include('dispatch.heading', ['heading' => 'Time & audit', 'description' => 'Review technician hours, overtime and logs flagged for review.'])
-<div class="message" id="load-error" hidden><span role="status">Could not load time logs.</span> <button class="button" type="button" onclick="loadLogs()">Retry</button></div>
+@include('dispatch.heading', [
+    'heading' => 'Time & audit',
+    'description' => 'Track shift start and end times, regular vs. overtime hours, and logs flagged for review.',
+])
+<div class="message" id="load-error" hidden>
+    <span role="status">Could not load time logs.</span>
+    <button class="button" type="button" onclick="loadLogs()">Retry</button>
+</div>
 
-<dl class="metrics panel" aria-label="Summary">
-    <div><dt>Worked hours</dt><dd id="totalHoursText">–</dd></div>
-    <div><dt>Credited overtime</dt><dd id="totalOtHoursText">–</dd></div>
-    <div><dt>Flagged logs</dt><dd id="tamperCountText">–</dd></div>
-    <div><dt>Compliance</dt><dd id="complianceText">–</dd><div class="bar-track" aria-hidden="true"><span id="complianceBar" class="bg-secondary"></span></div></div>
+<dl class="metrics panel" aria-label="Time and overtime summary">
+    <div>
+        <dt>Worked hours</dt>
+        <dd id="totalHoursText">–</dd>
+        <span class="metric-sub">All recorded shifts</span>
+    </div>
+    <div>
+        <dt>Credited overtime</dt>
+        <dd id="totalOtHoursText" class="metric-accent">–</dd>
+        <span class="metric-sub">40h/wk cap · Mon–Sun (SL)</span>
+    </div>
+    <div>
+        <dt>Flagged logs</dt>
+        <dd id="tamperCountText">–</dd>
+        <span class="metric-sub">Location or device mismatch</span>
+    </div>
+    <div>
+        <dt>Compliance</dt>
+        <dd id="complianceText">–</dd>
+        <div class="bar-track" aria-hidden="true" style="margin-top: 6px;">
+            <span id="complianceBar" style="color: var(--accent);"></span>
+        </div>
+    </div>
 </dl>
 
-<p class="secondary">Automatic OT is capped at 40 hours per technician, Monday–Sunday in Sri Lanka. Weekend and Poya work qualifies as overtime. Worked hours are recorded in full.</p>
-
-<!-- Data Grid (Table Section) -->
-<div class="panel rounded-lg overflow-hidden flex flex-col">
-    <div class="panel-heading"><h2>Audit log</h2><button class="button" type="button" onclick="exportReport()">Export report</button></div>
-    <div class="toolbar audit-filters">
-        @include('dispatch.search', ['label' => 'Search logs', 'placeholder' => 'Technician, job or address…'])
-        <label class="field select">Date<input id="filterDate" name="date" type="date" onchange="applyFilters()"></label>
-        <label class="field select">Technician
-            <select id="filterTech" name="technician" onchange="applyFilters()"><option value="all">All technicians</option></select>
-        </label>
-        <button class="button" type="button" onclick="resetFilters()">Reset filters</button>
+<div class="panel" style="margin-bottom: 16px;">
+    <div class="panel-heading">
+        <div>
+            <h2>Audit log</h2>
+            <p>Weekend and Sri Lanka Poya work qualifies as overtime. Worked hours are recorded in full.</p>
+        </div>
+        <button class="button" type="button" onclick="exportReport()">Export CSV</button>
     </div>
-    <!-- Table Content -->
-    <div class="table-scroll admin-table-scroll" tabindex="0" role="region" aria-label="Table results">
-        <table class="w-full text-left border-collapse">
+    <div class="toolbar" style="border-top: 1px solid var(--line);">
+        @include('dispatch.search', ['label' => 'Search logs', 'placeholder' => 'Technician, job ID or address…'])
+        <label class="field select">Date
+            <input id="filterDate" name="date" type="date" onchange="applyFilters()">
+        </label>
+        <label class="field select">Technician
+            <select id="filterTech" name="technician" onchange="applyFilters()">
+                <option value="all">All technicians</option>
+            </select>
+        </label>
+        <button class="button" type="button" onclick="resetFilters()" style="align-self: end;">Reset</button>
+    </div>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Time logs table">
+        <table style="min-width: 900px;">
             <thead>
-                <tr class="bg-surface-container-low border-b border-outline-variant">
-                    <th scope="col" class="p-4 text-[11px] text-on-surface-variant">Date</th>
-                    <th scope="col" class="p-4 text-[11px] text-on-surface-variant">Technician</th>
-                    <th scope="col" class="p-4 text-[11px] text-on-surface-variant">Job ID</th>
-                    <th scope="col" class="p-4 text-[11px] text-on-surface-variant">Client Address</th>
-                    <th scope="col" class="p-4 text-[11px] text-on-surface-variant">In-Time</th>
-                    <th scope="col" class="p-4 text-[11px] text-on-surface-variant">Out-Time</th>
-                    <th scope="col" class="p-4 text-[11px] text-on-surface-variant text-right">Worked / regular</th>
-                    <th scope="col" class="p-4 text-[11px] text-secondary text-right">Credited OT</th>
-                    <th scope="col" class="p-4 text-[11px] text-on-surface-variant">Audit Status</th>
+                <tr>
+                    <th scope="col">Technician</th>
+                    <th scope="col">Job &amp; site</th>
+                    <th scope="col">Shift time (SL)</th>
+                    <th scope="col" class="num-col">Worked / regular</th>
+                    <th scope="col" class="num-col">Credited OT</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="num-col">Actions</th>
                 </tr>
             </thead>
-            <tbody id="logsTableBody" class="divide-y divide-outline-variant">
+            <tbody id="logsTableBody">
                 <tr>
-                    <td colspan="9" class="p-4 text-center text-outline">Loading time logs…</td>
+                    <td colspan="7" class="table-message">Loading time logs…</td>
                 </tr>
             </tbody>
         </table>
     </div>
-    <div class="table-footer"><span id="showingLogsText" role="status">Loading logs…</span></div>
+    <div class="table-footer">
+        <span id="showingLogsText" role="status">Loading logs…</span>
+        <span class="secondary" id="overtimeStatus" role="status"></span>
+    </div>
 </div>
 
-<!-- Contextual Info Cards -->
-<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-    <section class="panel p-4">
-        <h2>Service map</h2>
-        <p class="secondary mt-2">See where open jobs are scheduled.</p>
-        <a class="button mt-4" href="/dashboard">View dispatch map</a>
+<div class="two-col-grid">
+    <section class="panel" aria-labelledby="ot-by-tech-heading">
+        <div class="panel-heading">
+            <div>
+                <h2 id="ot-by-tech-heading">Overtime by technician</h2>
+                <p>Credited OT against the 40 hr weekly allowance</p>
+            </div>
+        </div>
+        <ul id="individualOtList" class="ot-cap-list">
+            <li class="panel-empty">No overtime recorded in this view.</li>
+        </ul>
     </section>
 
-    <div class="panel p-6 rounded-lg">
-        <h3 class="text-headline-sm text-on-surface mb-4 flex items-center gap-2 font-semibold">
-            <span aria-hidden="true" class="material-symbols-outlined text-secondary">group</span>
-            Individual Overtime
-        </h3>
-        <ul id="individualOtList" class="space-y-3">
-            <li class="py-2 text-center text-on-surface-variant">No data available.</li>
+    <section class="panel" aria-labelledby="manual-review-heading">
+        <div class="panel-heading">
+            <div>
+                <h2 id="manual-review-heading">Flagged for review</h2>
+                <p>Click an item to locate the log or close a missed checkout</p>
+            </div>
+        </div>
+        <ul id="manualReviewList" class="review-list">
+            <li class="panel-empty">No logs needing review.</li>
         </ul>
-    </div>
-
-    <div class="panel p-6 rounded-lg">
-        <h3 class="text-headline-sm text-on-surface mb-4 flex items-center gap-2 font-semibold">
-            <span aria-hidden="true" class="material-symbols-outlined text-secondary">pending_actions</span>
-            Manual Reviews
-        </h3>
-        <ul id="manualReviewList" class="space-y-4 divide-y divide-outline-variant">
-            <li class="py-2 text-center text-on-surface-variant">No logs needing review.</li>
-        </ul>
-    </div>
+    </section>
 </div>
+
 <dialog id="overtimeDialog" class="workflow-dialog" aria-labelledby="overtimeTitle" aria-describedby="overtimeContext">
     <div class="dialog-heading">
-        <div><h2 id="overtimeTitle">Adjust overtime</h2><p class="secondary" id="overtimeContext"></p></div>
+        <div>
+            <h2 id="overtimeTitle">Adjust overtime</h2>
+            <p class="secondary" id="overtimeContext"></p>
+        </div>
         @include('dispatch.dialog-close')
     </div>
     <form id="overtimeForm" class="dialog-form">
@@ -104,9 +135,13 @@
         </div>
     </form>
 </dialog>
+
 <dialog id="close-missed-checkout" class="workflow-dialog" aria-labelledby="missed-checkout-title" aria-describedby="missed-checkout-context">
     <div class="dialog-heading">
-        <div><h2 id="missed-checkout-title">Close missed checkout</h2><p id="missed-checkout-context" class="secondary"></p></div>
+        <div>
+            <h2 id="missed-checkout-title">Close missed checkout</h2>
+            <p id="missed-checkout-context" class="secondary"></p>
+        </div>
         @include('dispatch.dialog-close')
     </div>
     <form class="dialog-form" id="missed-checkout-form">
@@ -125,13 +160,23 @@
         </div>
     </form>
 </dialog>
-<p class="secondary" role="status" id="overtimeStatus"></p>
 @endsection
 
 @section('scripts')
 <script>
     let allLogs = [];
     let allTechs = [];
+    let visibleLogs = [];
+
+    const workDateFormat = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Colombo', year: 'numeric', month: '2-digit', day: '2-digit',
+    });
+    const displayDateFormat = new Intl.DateTimeFormat(undefined, {
+        timeZone: 'Asia/Colombo', month: 'short', day: 'numeric', year: 'numeric',
+    });
+    const workTimeFormat = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Colombo', hour: '2-digit', minute: '2-digit', hour12: false,
+    });
 
     async function loadLogs() {
         const error = document.getElementById('load-error');
@@ -147,24 +192,22 @@
                 })
             ]);
 
-            if (!(logsRes.ok && techsRes.ok)) throw new Error("Time log request failed");
-            {
-                allLogs = await logsRes.json();
-                allTechs = await techsRes.json();
-                populateTechFilter(allTechs);
-                renderLogs(allLogs);
-            }
+            if (!(logsRes.ok && techsRes.ok)) throw new Error('Time log request failed');
+            allLogs = await logsRes.json();
+            allTechs = await techsRes.json();
+            populateTechFilter(allTechs);
+            renderLogs(allLogs);
         } catch (err) {
             console.error('Error loading time logs:', err);
             error.hidden = false;
-            document.getElementById('logsTableBody').innerHTML = Dispatch.rowMessage(9, 'Data unavailable.');
+            document.getElementById('logsTableBody').innerHTML = Dispatch.rowMessage(7, 'Data unavailable.');
         }
     }
 
     function populateTechFilter(techs) {
         const select = document.getElementById('filterTech');
         const currentVal = select.value;
-        select.innerHTML = '<option value="all" class="bg-surface-container-low text-on-surface">All Technicians</option>';
+        select.innerHTML = '<option value="all">All technicians</option>';
 
         techs.forEach(tech => {
             const opt = document.createElement('option');
@@ -176,23 +219,25 @@
         select.value = currentVal;
     }
 
-    const workDateFormat = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Asia/Colombo', year: 'numeric', month: '2-digit', day: '2-digit',
-    });
-    const workTimeFormat = new Intl.DateTimeFormat('en-GB', {
-        timeZone: 'Asia/Colombo', hour: '2-digit', minute: '2-digit', hour12: false,
-    });
+    function initials(name) {
+        const parts = String(name || 'T').trim().split(/\s+/);
+        return parts.length >= 2
+            ? (parts[0][0] + parts[1][0]).toUpperCase()
+            : parts[0].substring(0, 2).toUpperCase();
+    }
 
     function renderLogs(logs) {
+        visibleLogs = logs;
         const tbody = document.getElementById('logsTableBody');
         const reviewList = document.getElementById('manualReviewList');
         const showingLogsText = document.getElementById('showingLogsText');
 
-        showingLogsText.innerText = `Showing ${logs.length} audit logs`;
+        showingLogsText.textContent = `Showing ${logs.length} ${logs.length === 1 ? 'audit log' : 'audit logs'}`;
 
         if (logs.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="9" class="p-4 text-center text-outline">No check-in logs recorded.</td></tr>`;
-            reviewList.innerHTML = `<li class="py-2 text-center text-on-surface-variant">No logs needing review.</li>`;
+            tbody.innerHTML = Dispatch.rowMessage(7, 'No check-in logs match the current filters.');
+            reviewList.innerHTML = '<li class="panel-empty">No logs needing review.</li>';
+            document.getElementById('individualOtList').innerHTML = '<li class="panel-empty">No overtime recorded in this view.</li>';
             updateStats(0, 0, 0, 100);
             return;
         }
@@ -205,99 +250,132 @@
 
         tbody.innerHTML = logs.map(log => {
             const techName = log.technician ? log.technician.name : 'Unknown';
-            const clientAddress = log.job ? log.job.serviceAddress : 'Unknown Address';
+            const clientAddress = log.job ? log.job.serviceAddress : 'Unknown address';
 
-            const logDate = log.checkInTime ? workDateFormat.format(new Date(log.checkInTime)) : 'N/A';
-            const checkIn = log.checkInTime ? workTimeFormat.format(new Date(log.checkInTime)) : 'N/A';
-            const checkOut = log.checkOutTime ? workTimeFormat.format(new Date(log.checkOutTime)) : 'N/A';
+            const checkInDate = log.checkInTime ? new Date(log.checkInTime) : null;
+            const checkOutDate = log.checkOutTime ? new Date(log.checkOutTime) : null;
+            const logDate = checkInDate ? displayDateFormat.format(checkInDate) : 'N/A';
+            const checkIn = checkInDate ? workTimeFormat.format(checkInDate) : 'N/A';
+            const checkOut = checkOutDate ? workTimeFormat.format(checkOutDate) : null;
+
             const hoursVal = log.regularHours !== null ? parseFloat(log.regularHours) : 0;
             const otHoursVal = log.otHours !== null ? parseFloat(log.otHours) : 0;
             totalHours += Number(log.totalHours ?? (hoursVal + otHoursVal));
             totalOtHours += otHoursVal;
 
-            const regHoursDisplay = log.regularHours !== null ? `${log.regularHours} hrs` : 'Active';
-            const otHoursDisplay = log.otHours !== null ? (log.otHours > 0 ? `<span class="text-secondary font-bold">${log.otHours} hrs</span>` : '0 hrs') : '-';
-
-            // Aggregate OT per technician
             if (techName && log.otHours !== null && log.otHours > 0) {
-                if (!techOtMap[techName]) techOtMap[techName] = 0;
-                techOtMap[techName] += parseFloat(log.otHours);
+                techOtMap[techName] = (techOtMap[techName] || 0) + otHoursVal;
             }
 
-            // Security/Tamper Alert Status
-            let securityStatus = `<span class="inline-flex items-center gap-1 px-3 py-1 rounded bg-green-500/10 text-green-800 font-semibold border border-green-500/20"><span aria-hidden="true" class="material-symbols-outlined text-sm">check_circle</span>Verified</span>`;
+            let otBadge = '<span class="pill pill-neutral">Pending</span>';
+            if (log.checkOutTime) {
+                otBadge = otHoursVal > 0
+                    ? `<span class="pill pill-accent">+${otHoursVal.toFixed(2)} hrs OT</span>`
+                    : '<span class="pill pill-neutral">0.00 hrs</span>';
+            }
+
+            const otNotes = [
+                log.cappedOtHours > 0 ? `${Number(log.cappedOtHours).toFixed(2)}h capped` : '',
+                log.poyaHours > 0 ? 'Poya' : '',
+                log.isManualOverride ? 'Adjusted' : '',
+            ].filter(Boolean).join(' · ');
+
+            let securityStatus = '<span class="pill pill-success">Verified</span>';
             if (log.deviceTamperFlag) {
                 tamperCount++;
-                securityStatus = `<span class="inline-flex items-center gap-1 px-3 py-1 rounded bg-red-500/10 text-red-800 font-semibold border border-red-500/20"><span aria-hidden="true" class="material-symbols-outlined text-sm">warning</span>Tamper Alert</span>`;
-
+                securityStatus = '<span class="pill pill-danger">Tamper alert</span>';
                 reviewItemsHtml += `
-                    <li class="flex items-center justify-between py-2 first:pt-0">
-                        <div class="flex flex-col">
-                            <span class="font-bold text-on-surface">Job #JOB-${log.jobId}</span>
-                            <span class="text-xs text-on-surface-variant">${escapeHtml(techName)} · Location deviation</span>
-                        </div>
-                        <span class="text-error font-bold text-xs">REVIEW REQUIRED</span>
+                    <li class="review-item">
+                        <button type="button" class="review-item-action" data-focus-job="${Dispatch.escape(String(log.jobId))}">
+                            <div>
+                                <strong>#JOB-${Dispatch.escape(String(log.jobId))} · ${Dispatch.escape(techName)}</strong>
+                                <span class="secondary">${Dispatch.escape(logDate)} · Location deviation</span>
+                            </div>
+                            <span class="pill pill-danger">Review</span>
+                        </button>
                     </li>
                 `;
             }
 
+            const shiftRange = checkOut
+                ? `${Dispatch.escape(checkIn)} – ${Dispatch.escape(checkOut)}`
+                : `${Dispatch.escape(checkIn)} – <span style="color: var(--accent); font-weight: 600;">Active</span>`;
+
+            const workedCell = log.totalHours == null
+                ? '<span class="pill pill-accent">On shift</span>'
+                : `<strong>${Number(log.totalHours).toFixed(2)} hrs</strong><span class="secondary">${hoursVal.toFixed(2)} hrs regular</span>`;
+
+            const actionBtn = log.checkOutTime
+                ? `<button type="button" class="button" data-overtime-id="${Dispatch.escape(String(log.id))}">Adjust OT</button>`
+                : `<button type="button" class="button" data-close-log="${Dispatch.escape(String(log.id))}">Close shift</button>`;
+
             return `
-                <tr class="hover:bg-white/[0.02] transition-colors">
-                    <td class="p-4 whitespace-nowrap text-on-surface">${logDate}</td>
-                    <td class="p-4">
-                        <div class="flex items-center gap-2">
-                            <div class="h-8 w-8 rounded-md overflow-hidden bg-surface-container-low text-primary flex items-center justify-center font-bold text-xs border border-outline-variant">${escapeHtml(techName.substring(0, 2).toUpperCase())}</div>
-                            <span class="font-medium text-on-surface">${escapeHtml(techName)}</span>
+                <tr>
+                    <td>
+                        <div class="tech-cell">
+                            <div class="avatar-badge" aria-hidden="true">${Dispatch.escape(initials(techName))}</div>
+                            <div class="tech-meta">
+                                <strong>${Dispatch.escape(techName)}</strong>
+                            </div>
                         </div>
                     </td>
-                    <td class="p-4 whitespace-nowrap text-secondary-fixed-dim font-bold">#JOB-${log.jobId}</td>
-                    <td class="p-4 text-on-surface-variant max-w-[200px] truncate" title="${escapeHtml(clientAddress)}">${escapeHtml(clientAddress)}</td>
-                    <td class="p-4 text-body-sm">${checkIn}</td>
-                    <td class="p-4 text-body-sm">${checkOut}</td>
-                    <td class="p-4 text-right text-on-surface">
-                        ${log.totalHours == null ? 'Active' : `<strong>${Number(log.totalHours).toFixed(2)} hrs worked</strong><span class="secondary block">${regHoursDisplay} regular</span>`}
+                    <td>
+                        <span class="record-id">#JOB-${Dispatch.escape(String(log.jobId))}</span>
+                        <span class="secondary cell-address" title="${Dispatch.escape(clientAddress)}">${Dispatch.escape(clientAddress)}</span>
                     </td>
-                    <td class="p-4 text-right text-on-surface">
-                        ${otHoursDisplay}
-                        ${log.cappedOtHours > 0 ? `<span class="secondary">${Number(log.cappedOtHours).toFixed(2)} h capped automatically</span>` : ''}
-                        ${log.poyaHours > 0 ? '<span class="secondary">Includes Poya work</span>' : ''}
-                        ${log.isManualOverride ? '<span class="secondary">Adjusted</span>' : ''}
-                        ${log.checkOutTime ? `<button type="button" class="button" data-overtime-id="${escapeHtml(String(log.id))}">Adjust</button>`
-                            : `<button type="button" class="button" data-close-log="${escapeHtml(String(log.id))}">Close missed checkout</button>`}
+                    <td class="nowrap">
+                        <strong>${Dispatch.escape(logDate)}</strong>
+                        <span class="secondary">${shiftRange}</span>
                     </td>
-                    <td class="p-4">${securityStatus}</td>
+                    <td class="num-col">${workedCell}</td>
+                    <td class="num-col">
+                        ${otBadge}
+                        ${otNotes ? `<span class="secondary" style="margin-top: 3px;">${Dispatch.escape(otNotes)}</span>` : ''}
+                    </td>
+                    <td>${securityStatus}</td>
+                    <td class="num-col">${actionBtn}</td>
                 </tr>
             `;
         }).join('');
 
-        if (reviewItemsHtml) {
-            reviewList.innerHTML = reviewItemsHtml;
-        } else {
-            reviewList.innerHTML = `<li class="py-2 text-center text-on-surface-variant">All check-ins verified. No deviations.</li>`;
-        }
+        reviewList.innerHTML = reviewItemsHtml || '<li class="panel-empty">All check-ins verified. No deviations.</li>';
 
-        // Render Individual OT List
         const otListEl = document.getElementById('individualOtList');
         const sortedTechs = Object.entries(techOtMap).sort((a, b) => b[1] - a[1]);
         if (sortedTechs.length > 0) {
-            otListEl.innerHTML = sortedTechs.map(([name, hours]) => `
-                <li class="flex items-center justify-between p-3 rounded-lg bg-surface-container-low border border-outline-variant">
-                    <div class="flex items-center gap-3">
-                        <div class="h-8 w-8 rounded-md bg-secondary/20 text-secondary flex items-center justify-center font-bold text-xs">
-                            ${escapeHtml(name.substring(0, 2).toUpperCase())}
+            otListEl.innerHTML = sortedTechs.map(([name, hours]) => {
+                const pct = Math.min(100, (hours / 40) * 100);
+                const nearCap = hours >= 32;
+                return `
+                    <li class="ot-cap-row">
+                        <div class="ot-cap-head">
+                            <strong>${Dispatch.escape(name)}</strong>
+                            <span class="nowrap" style="font-weight: 600; color: ${nearCap ? '#b45309' : 'var(--accent)'};">
+                                ${hours.toFixed(1)} / 40 hrs
+                            </span>
                         </div>
-                        <span class="font-semibold text-on-surface">${escapeHtml(name)}</span>
-                    </div>
-                    <span class="font-bold text-secondary">${hours.toFixed(1)} hrs</span>
-                </li>
-            `).join('');
+                        <div class="ot-cap-track" aria-hidden="true">
+                            <span class="ot-cap-fill ${nearCap ? 'near-cap' : ''}" style="width: ${pct}%;"></span>
+                        </div>
+                    </li>
+                `;
+            }).join('');
         } else {
-            otListEl.innerHTML = `<li class="py-2 text-center text-on-surface-variant">No overtime recorded in this view.</li>`;
+            otListEl.innerHTML = '<li class="panel-empty">No overtime recorded in this view.</li>';
         }
 
         const compliance = logs.length > 0 ? Math.round(((logs.length - tamperCount) / logs.length) * 100) : 100;
         updateStats(totalHours, totalOtHours, tamperCount, compliance);
     }
+
+    document.getElementById('manualReviewList').addEventListener('click', event => {
+        const trigger = event.target.closest('[data-focus-job]');
+        if (!trigger) return;
+        const search = document.getElementById('globalSearchInput');
+        search.value = `#JOB-${trigger.dataset.focusJob}`;
+        applyFilters();
+        search.focus();
+    });
 
     const overtimeDialog = document.getElementById('overtimeDialog');
     const overtimeHours = document.getElementById('overtimeHours');
@@ -382,8 +460,11 @@
         try {
             const response = await fetch(`/api/v1/admin/logs/time-tracking/${log.id}/close-missed-checkout`, {
                 method: 'POST',
-                headers: { Authorization: `Bearer ${localStorage.getItem('api_token')}`,
-                    Accept: 'application/json', 'Content-Type': 'application/json' },
+                headers: {
+                    Authorization: `Bearer ${localStorage.getItem('api_token')}`,
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                },
                 body: JSON.stringify(data),
             });
             const result = await response.json();
@@ -401,10 +482,12 @@
     });
 
     function updateStats(totalHours, totalOtHours, tamperCount, compliance) {
-        document.getElementById('totalHoursText').innerText = totalHours.toFixed(1);
-        document.getElementById('totalOtHoursText').innerText = totalOtHours.toFixed(1);
-        document.getElementById('tamperCountText').innerText = tamperCount;
-        document.getElementById('complianceText').innerText = `${compliance}%`;
+        document.getElementById('totalHoursText').textContent = `${totalHours.toFixed(1)} hrs`;
+        document.getElementById('totalOtHoursText').textContent = `${totalOtHours.toFixed(1)} hrs`;
+        const tamperEl = document.getElementById('tamperCountText');
+        tamperEl.textContent = tamperCount;
+        tamperEl.classList.toggle('metric-danger', tamperCount > 0);
+        document.getElementById('complianceText').textContent = `${compliance}%`;
         document.getElementById('complianceBar').style.width = `${compliance}%`;
     }
 
@@ -446,18 +529,33 @@
     }
 
     function exportReport() {
-        alert("Preparing time tracking audit report download...");
+        if (!visibleLogs.length) return;
+        const csvCell = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
+        const rows = [
+            ['Date', 'Technician', 'Job ID', 'Address', 'In-Time', 'Out-Time', 'Worked Hours', 'Regular Hours', 'Credited OT', 'Status'],
+            ...visibleLogs.map(log => [
+                log.checkInTime ? workDateFormat.format(new Date(log.checkInTime)) : '',
+                log.technician?.name ?? 'Unknown',
+                `#JOB-${log.jobId}`,
+                log.job?.serviceAddress ?? '',
+                log.checkInTime ? workTimeFormat.format(new Date(log.checkInTime)) : '',
+                log.checkOutTime ? workTimeFormat.format(new Date(log.checkOutTime)) : 'Active',
+                log.totalHours ?? '',
+                log.regularHours ?? '',
+                log.otHours ?? '',
+                log.deviceTamperFlag ? 'Tamper alert' : 'Verified',
+            ]),
+        ];
+        const csv = rows.map(row => row.map(csvCell).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `time-audit-${workDateFormat.format(new Date())}.csv`;
+        link.click();
+        URL.revokeObjectURL(link.href);
     }
 
-    function escapeHtml(str) {
-        if (!str) return '';
-        return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
-    }
-
-    // Search input listener linked to global search input
     document.getElementById('globalSearchInput').addEventListener('input', applyFilters);
-
-    // Initial load
     loadLogs();
 </script>
 @endsection

@@ -13,6 +13,7 @@ class AdminOtLogsTab extends StatefulWidget {
 
 class _AdminOtLogsTabState extends State<AdminOtLogsTab> {
   bool _isLoading = true;
+  bool _loadFailed = false;
   List<Map<String, dynamic>> _technicianSummaries = [];
 
   @override
@@ -21,58 +22,64 @@ class _AdminOtLogsTabState extends State<AdminOtLogsTab> {
     _fetchOTData();
   }
 
+  DateTime _colomboDate(DateTime dt) =>
+      dt.toUtc().add(const Duration(hours: 5, minutes: 30));
+
   Future<void> _fetchOTData() async {
-    setState(() => _isLoading = true);
     try {
-      final logs = await ApiService.getAdminTimeLogs();
-
-      final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
-
+      final logs = await ApiService.getAdminTimeLogs(reportErrors: true);
+      final todayStr = DateFormat('yyyy-MM-dd').format(_colomboDate(DateTime.now()));
       final Map<int, Map<String, dynamic>> summaryMap = {};
 
-      for (var log in logs) {
+      for (final log in logs) {
         if (log['technician'] == null) continue;
 
-        // Filter by today's logs (simple string prefix check)
-        final checkInStr = log['checkIn']?.toString() ?? '';
-        if (!checkInStr.startsWith(todayStr)) continue;
+        final rawCheckIn = (log['checkInTime'] ?? log['checkIn'])?.toString();
+        final parsedCheckIn = rawCheckIn != null ? DateTime.tryParse(rawCheckIn) : null;
+        if (parsedCheckIn == null) continue;
 
-        final techId = log['technician']['id'];
-        final techName = log['technician']['name'] ?? 'Unknown';
-        final techUsername = log['technician']['username'] ?? 'unknown';
+        final logDateStr = DateFormat('yyyy-MM-dd').format(_colomboDate(parsedCheckIn));
+        if (logDateStr != todayStr) continue;
+
+        final techId = log['technician']['id'] as int;
+        final techName = log['technician']['name']?.toString() ?? 'Unknown';
+        final techUsername = log['technician']['username']?.toString() ?? 'unknown';
 
         final ot = double.tryParse(log['otHours']?.toString() ?? '0') ?? 0.0;
-        final reg =
-            double.tryParse(log['regularHours']?.toString() ?? '0') ?? 0.0;
+        final reg = double.tryParse(log['regularHours']?.toString() ?? '0') ?? 0.0;
+        final total = double.tryParse(log['totalHours']?.toString() ?? '0') ?? (ot + reg);
 
-        if (!summaryMap.containsKey(techId)) {
-          summaryMap[techId] = {
-            'id': techId,
-            'name': techName,
-            'username': techUsername,
-            'totalOt': 0.0,
-            'totalReg': 0.0,
-          };
-        }
+        summaryMap.putIfAbsent(techId, () => {
+          'id': techId,
+          'name': techName,
+          'username': techUsername,
+          'totalOt': 0.0,
+          'totalReg': 0.0,
+          'totalWorked': 0.0,
+          'activeCount': 0,
+        });
 
         summaryMap[techId]!['totalOt'] += ot;
         summaryMap[techId]!['totalReg'] += reg;
+        summaryMap[techId]!['totalWorked'] += total;
+        if (log['checkOutTime'] == null) {
+          summaryMap[techId]!['activeCount'] += 1;
+        }
       }
 
-      if (mounted) {
-        setState(() {
-          _technicianSummaries = summaryMap.values.toList();
-          // Sort by highest OT first
-          _technicianSummaries.sort(
-            (a, b) =>
-                (b['totalOt'] as double).compareTo(a['totalOt'] as double),
-          );
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      print('Error parsing OT data: $e');
-      if (mounted) setState(() => _isLoading = false);
+      if (!mounted) return;
+      setState(() {
+        _technicianSummaries = summaryMap.values.toList()
+          ..sort((a, b) => (b['totalOt'] as double).compareTo(a['totalOt'] as double));
+        _loadFailed = false;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loadFailed = true;
+        _isLoading = false;
+      });
     }
   }
 
@@ -84,165 +91,124 @@ class _AdminOtLogsTabState extends State<AdminOtLogsTab> {
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppTheme.gutter),
-          child: DispatchHeading(
-            "Hours today",
-            subtitle: DateFormat("EEEE, MMM d").format(DateTime.now()),
-          ),
-        ),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: _fetchOTData,
-            backgroundColor: AppTheme.surface,
-            color: AppTheme.secondaryAccent,
-            child: _technicianSummaries.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(
-                          Icons.history_toggle_off,
-                          color: AppTheme.textOutline,
-                          size: 48,
-                        ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'No logs recorded today',
-                          style: TextStyle(color: AppTheme.textOutline),
-                        ),
-                      ],
-                    ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: _technicianSummaries.length,
-                    itemBuilder: (context, index) {
-                      final summary = _technicianSummaries[index];
-                      final double totalOt = summary['totalOt'];
-                      final double totalReg = summary['totalReg'];
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
 
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: DispatchRecord(
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
+    return RefreshIndicator(
+      onRefresh: _fetchOTData,
+      backgroundColor: colors.surface,
+      color: colors.primary,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: AppTheme.gutter),
+        children: [
+          DispatchHeading(
+            'Hours today',
+            subtitle: DateFormat('EEEE, MMM d').format(_colomboDate(DateTime.now())),
+          ),
+          if (_loadFailed)
+            DispatchEmptyState(
+              icon: Icons.cloud_off_outlined,
+              title: 'Could not load hours',
+              description: 'Check your connection and try again.',
+              action: OutlinedButton(
+                onPressed: () {
+                  setState(() => _isLoading = true);
+                  _fetchOTData();
+                },
+                child: const Text('Retry'),
+              ),
+            )
+          else if (_technicianSummaries.isEmpty)
+            const DispatchEmptyState(
+              icon: Icons.history_toggle_off,
+              title: 'No logs recorded today',
+              description: 'Pull down to refresh once technicians check in.',
+            )
+          else
+            for (final summary in _technicianSummaries)
+              DispatchRecord(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      summary['name'],
-                                      style: const TextStyle(
-                                        color: AppTheme.textOnSurface,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    if (totalOt > 0)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 4,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: AppTheme.secondaryAccent
-                                              .withValues(alpha: 0.2),
-                                          borderRadius: BorderRadius.circular(
-                                            AppTheme.radius,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          'OT ACTIVE',
-                                          style: const TextStyle(
-                                            color: AppTheme.secondaryAccent,
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
+                                Text(
+                                  summary['name'] as String,
+                                  style: theme.textTheme.titleMedium,
                                 ),
-                                const SizedBox(height: 4),
                                 Text(
                                   '@${summary['username']}',
-                                  style: const TextStyle(
-                                    color: AppTheme.textOutline,
-                                    fontSize: 13,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colors.onSurfaceVariant,
                                   ),
-                                ),
-                                const SizedBox(height: 16),
-                                const Divider(color: AppTheme.divider),
-                                const SizedBox(height: 12),
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceAround,
-                                  children: [
-                                    _buildHourMetric(
-                                      icon: Icons.work_outline,
-                                      label: 'Regular Hrs',
-                                      value: totalReg.toStringAsFixed(1),
-                                      color: AppTheme.secondaryAccent,
-                                    ),
-                                    Container(
-                                      height: 40,
-                                      width: 1,
-                                      color: AppTheme.divider,
-                                    ),
-                                    _buildHourMetric(
-                                      icon: Icons.more_time,
-                                      label: 'OT Hrs',
-                                      value: totalOt.toStringAsFixed(1),
-                                      color: totalOt > 0
-                                          ? AppTheme.secondaryAccent
-                                          : Colors.grey,
-                                    ),
-                                  ],
                                 ),
                               ],
                             ),
                           ),
-                        ),
-                      );
-                    },
+                          if ((summary['totalOt'] as double) > 0)
+                            DispatchStatus('OT Active', color: colors.primary)
+                          else if ((summary['activeCount'] as int) > 0)
+                            DispatchStatus('On shift', color: AppTheme.success),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 24,
+                        runSpacing: 8,
+                        children: [
+                          _metric(
+                            theme,
+                            'Regular',
+                            '${(summary['totalReg'] as double).toStringAsFixed(2)} h',
+                            colors.onSurface,
+                          ),
+                          _metric(
+                            theme,
+                            'Credited OT',
+                            '${(summary['totalOt'] as double).toStringAsFixed(2)} h',
+                            (summary['totalOt'] as double) > 0
+                                ? colors.primary
+                                : colors.onSurfaceVariant,
+                          ),
+                          _metric(
+                            theme,
+                            'Total worked',
+                            '${(summary['totalWorked'] as double).toStringAsFixed(2)} h',
+                            colors.onSurface,
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-          ),
-        ),
-      ],
+                ),
+              ),
+        ],
+      ),
     );
   }
 
-  Widget _buildHourMetric({
-    required IconData icon,
-    required String label,
-    required String value,
-    required Color color,
-  }) {
+  Widget _metric(ThemeData theme, String label, String value, Color valueColor) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Icon(icon, size: 16, color: color),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: const TextStyle(color: AppTheme.textOutline, fontSize: 12),
-            ),
-          ],
+        Text(
+          label,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
-        const SizedBox(height: 4),
         Text(
           value,
-          style: TextStyle(
-            color: color,
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: valueColor,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ],

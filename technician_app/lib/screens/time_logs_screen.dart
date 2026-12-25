@@ -21,7 +21,7 @@ class _TimeLogsScreenState extends State<TimeLogsScreen> {
   }
 
   Future<(List<dynamic>, Map<String, dynamic>?)> _loadHours() async {
-    final logs = ApiService.getMyTimeLogs();
+    final logs = ApiService.getMyTimeLogs(reportErrors: true);
     final summary = ApiService.getOvertimeSummary();
     return (await logs, await summary);
   }
@@ -50,6 +50,20 @@ class _TimeLogsScreenState extends State<TimeLogsScreen> {
           child: FutureBuilder(
             future: _hours,
             builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppTheme.gutter),
+                  child: DispatchEmptyState(
+                    icon: Icons.cloud_off_outlined,
+                    title: 'Could not load time logs',
+                    description: 'Check your connection and try again.',
+                    action: OutlinedButton(
+                      onPressed: _refresh,
+                      child: const Text('Retry'),
+                    ),
+                  ),
+                );
+              }
               final data = snapshot.data;
               if (data == null &&
                   snapshot.connectionState != ConnectionState.done) {

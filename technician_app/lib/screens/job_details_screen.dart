@@ -52,7 +52,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
   void initState() {
     super.initState();
     _job = widget.job;
-    if (_job.teamId != null) _refreshAttendance();
+    _refreshAttendance();
   }
 
   Future<bool> _refreshAttendance() async {

@@ -34,7 +34,7 @@ class _DashboardTabState extends State<DashboardTab> {
     try {
       final (assigned, timeLogs, profile) = await (
         ApiService.getAssignedJobs(reportErrors: true),
-        ApiService.getMyTimeLogs(),
+        ApiService.getMyTimeLogs(reportErrors: true),
         ApiService.getProfile(),
       ).wait;
       final user = profile ?? await ApiService.getCachedUser();

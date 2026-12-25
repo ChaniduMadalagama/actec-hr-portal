@@ -101,9 +101,9 @@ class _AdminLeavesTabState extends State<AdminLeavesTab> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${leave['leave_type']} leave · '
-                      '${dateFormat.format(DateTime.parse(leave['start_date']))}'
-                      ' – ${dateFormat.format(DateTime.parse(leave['end_date']))}',
+                      '${(leave['leave_type']?.toString() ?? 'Leave').isNotEmpty ? '${leave['leave_type'].toString()[0].toUpperCase()}${leave['leave_type'].toString().substring(1)}' : 'Leave'} leave · '
+                      '${DateTime.tryParse(leave['start_date']?.toString() ?? '') != null ? dateFormat.format(DateTime.parse(leave['start_date'].toString())) : (leave['start_date'] ?? '')}'
+                      ' – ${DateTime.tryParse(leave['end_date']?.toString() ?? '') != null ? dateFormat.format(DateTime.parse(leave['end_date'].toString())) : (leave['end_date'] ?? '')}',
                       style: theme.textTheme.bodyMedium,
                     ),
                     const SizedBox(height: 8),

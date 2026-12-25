@@ -15,10 +15,31 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _serverUrlController = TextEditingController();
 
   bool _isLoading = false;
   bool _obscurePassword = true;
+  bool _showServerConfig = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    ApiService.baseUrl.then((url) {
+      if (mounted) _serverUrlController.text = url;
+    });
+  }
+
+  Future<void> _saveServerUrl(String url) async {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return;
+    await ApiService.setBaseUrl(trimmed);
+    _serverUrlController.text = trimmed;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Server URL set to $trimmed')),
+    );
+  }
 
   Future<void> _handleLogin() async {
     if (_isLoading || !_formKey.currentState!.validate()) return;
@@ -159,6 +180,54 @@ class _LoginScreenState extends State<LoginScreen> {
                             busy: _isLoading,
                             onPressed: _handleLogin,
                           ),
+                          const SizedBox(height: 16),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: () => setState(
+                                () => _showServerConfig = !_showServerConfig,
+                              ),
+                              icon: const Icon(
+                                Icons.settings_ethernet_outlined,
+                                size: 18,
+                              ),
+                              label: Text(
+                                _showServerConfig
+                                    ? 'Hide server settings'
+                                    : 'Server connection',
+                              ),
+                            ),
+                          ),
+                          if (_showServerConfig) ...[
+                            const SizedBox(height: 8),
+                            TextField(
+                              controller: _serverUrlController,
+                              keyboardType: TextInputType.url,
+                              autocorrect: false,
+                              decoration: const InputDecoration(
+                                labelText: 'API base URL',
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                OutlinedButton(
+                                  onPressed: () => _saveServerUrl(
+                                    'http://10.0.2.2:8000/api/v1',
+                                  ),
+                                  child: const Text('Use emulator (10.0.2.2)'),
+                                ),
+                                OutlinedButton(
+                                  onPressed: () => _saveServerUrl(
+                                    _serverUrlController.text,
+                                  ),
+                                  child: const Text('Save URL'),
+                                ),
+                              ],
+                            ),
+                          ],
                         ],
                       ),
                     ),

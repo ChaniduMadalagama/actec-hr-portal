@@ -15,6 +15,7 @@ class AdminDashboardTab extends StatefulWidget {
 
 class _AdminDashboardTabState extends State<AdminDashboardTab> {
   bool _isLoading = true;
+  bool _loadFailed = false;
   bool _fetching = false;
   Timer? _refreshTimer;
   List<dynamic> _technicians = [];
@@ -35,7 +36,7 @@ class _AdminDashboardTabState extends State<AdminDashboardTab> {
     if (_fetching) return;
     _fetching = true;
     try {
-      final techs = await ApiService.getAdminTechnicians();
+      final techs = await ApiService.getAdminTechnicians(reportErrors: true);
       final jobsData = await ApiService.getAdminJobs(status: 'active');
 
       final jobs = jobsData
@@ -46,11 +47,17 @@ class _AdminDashboardTabState extends State<AdminDashboardTab> {
         setState(() {
           _technicians = techs;
           _activeJobs = jobs;
+          _loadFailed = false;
           _isLoading = false;
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() {
+          _loadFailed = true;
+          _isLoading = false;
+        });
+      }
     } finally {
       _fetching = false;
     }
@@ -81,6 +88,24 @@ class _AdminDashboardTabState extends State<AdminDashboardTab> {
     if (_isLoading) {
       return const Center(
         child: CircularProgressIndicator(color: AppTheme.secondaryAccent),
+      );
+    }
+
+    if (_loadFailed && _technicians.isEmpty && _activeJobs.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppTheme.gutter),
+        child: DispatchEmptyState(
+          icon: Icons.cloud_off_outlined,
+          title: 'Could not load overview',
+          description: 'Check your connection and try again.',
+          action: OutlinedButton(
+            onPressed: () {
+              setState(() => _isLoading = true);
+              _fetchData();
+            },
+            child: const Text('Retry'),
+          ),
+        ),
       );
     }
 

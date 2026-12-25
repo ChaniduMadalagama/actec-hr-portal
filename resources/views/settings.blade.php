@@ -1,260 +1,363 @@
 @extends('layouts.dispatch')
 
 @section('title', 'Settings')
-@section('admin-utilities', '1')
+
+@section('styles')
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+@endsection
 
 @section('header-actions')
-<a class="button primary" href="/jobs/create">+ New dispatch</a>
+<button type="button" class="button" id="refreshSettingsBtn" onclick="loadAccessData()">Refresh</button>
 @endsection
 
 @section('content')
-@include('dispatch.heading', ['heading' => 'Settings', 'description' => 'Review the device security and session log preview.'])
+@include('dispatch.heading', [
+    'heading' => 'Settings & live access map',
+    'description' => 'Monitor live technician GPS coordinates, check-in locations, and active overtime rules.',
+])
+<div class="message" id="settings-error" hidden>
+    <span role="status">Could not load live technician and check-in locations.</span>
+    <button class="button" type="button" onclick="loadAccessData()">Retry</button>
+</div>
 
-<p class="sample-note">Sample session data</p>
-<dl class="metrics panel metrics-three" aria-label="Sample session totals">
-    <div><dt>Active devices</dt><dd>1,248</dd></div>
-    <div><dt>Unauthorized access</dt><dd>14</dd></div>
-    <div><dt>New registrations (24h)</dt><dd>32</dd></div>
+<dl class="metrics panel" aria-label="Live access summary">
+    <div>
+        <dt>Tracked technicians</dt>
+        <dd id="statTrackedTechs">–</dd>
+        <span class="metric-sub" id="statTechTotal">With GPS coordinates</span>
+    </div>
+    <div>
+        <dt>On duty now</dt>
+        <dd id="statOnDutyTechs" class="metric-accent">–</dd>
+        <span class="metric-sub">Active field status</span>
+    </div>
+    <div>
+        <dt>Logged check-ins</dt>
+        <dd id="statCheckIns">–</dd>
+        <span class="metric-sub">With GPS coordinates</span>
+    </div>
+    <div>
+        <dt>Flagged locations</dt>
+        <dd id="statFlaggedLocations">–</dd>
+        <span class="metric-sub">Tamper or deviation alerts</span>
+    </div>
 </dl>
 
-<!-- Table Section -->
-<section class="panel rounded-lg overflow-hidden flex flex-col">
-    <!-- Table Header/Controls -->
-    <div class="px-6 py-4 border-b border-outline-variant flex flex-col md:flex-row md:items-center justify-between gap-4 bg-surface-container-low">
-        <div>
-            <h2 class="text-headline-sm text-on-surface font-semibold">Session &amp; Device Audit Log</h2>
-            <p class="text-body-sm text-outline">Example device activity and session controls</p>
+<div class="two-col-grid" style="grid-template-columns: minmax(0, 1.45fr) minmax(280px, 1fr); margin-bottom: 16px;">
+    <section class="panel" aria-labelledby="access-map-heading">
+        <div class="panel-heading">
+            <div>
+                <h2 id="access-map-heading">Live access map</h2>
+                <p id="accessMapSummary">Loading GPS markers…</p>
+            </div>
+            <div class="actions">
+                <select id="mapLayerFilter" aria-label="Map layer filter" style="min-height: 35px; padding: 4px 8px; border: 1px solid #b9c5d6; border-radius: 6px; background: var(--surface); font-size: 13px;">
+                    <option value="all">All markers</option>
+                    <option value="technicians">Technicians only</option>
+                    <option value="checkins">Check-ins only</option>
+                    <option value="flagged">Flagged only</option>
+                </select>
+                <button type="button" class="button" id="fitAccessMapBtn" disabled>Fit all</button>
+            </div>
         </div>
-        <div class="flex items-center gap-2">
-            <button class="flex items-center gap-1 px-4 py-2 bg-surface-container-low border border-outline-variant text-on-surface rounded-lg hover:bg-white/10 transition-colors" onclick="alert('Filtering applied')">
-                <span aria-hidden="true" class="material-symbols-outlined text-md">filter_list</span> Filter
-            </button>
-            <button class="flex items-center gap-1 px-4 py-2 bg-secondary text-on-secondary rounded-lg hover:opacity-90 transition-opacity" onclick="alert('Exporting session log...')">
-                <span aria-hidden="true" class="material-symbols-outlined text-md">file_download</span> Export CSV
-            </button>
+        <div id="accessMap" style="height: 380px; border-top: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius); background: #e9eff5;" role="region" aria-label="Live technician and check-in map"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="ot-rules-heading">
+        <div class="panel-heading">
+            <div>
+                <h2 id="ot-rules-heading">Active overtime &amp; audit rules</h2>
+                <p>Server configuration from <code>config/overtime.php</code></p>
+            </div>
+        </div>
+        <ul class="ot-cap-list">
+            <li class="ot-cap-row">
+                <div class="ot-cap-head">
+                    <strong>Timezone</strong>
+                    <span class="pill pill-neutral">{{ config('overtime.timezone', 'Asia/Colombo') }}</span>
+                </div>
+            </li>
+            <li class="ot-cap-row">
+                <div class="ot-cap-head">
+                    <strong>Weekly OT cap</strong>
+                    <span class="pill pill-accent">{{ config('overtime.weekly_cap_hours', 40) }} hrs / week</span>
+                </div>
+                <span class="secondary">Applied Monday–Sunday per technician</span>
+            </li>
+            <li class="ot-cap-row">
+                <div class="ot-cap-head">
+                    <strong>Regular workday</strong>
+                    <span class="pill pill-neutral">{{ config('overtime.regular_hours_per_day', 8) }} hrs / day</span>
+                </div>
+                <span class="secondary">Hours beyond this count toward eligible OT</span>
+            </li>
+            <li class="ot-cap-row">
+                <div class="ot-cap-head">
+                    <strong>Weekends &amp; Full Moon Poya</strong>
+                    <span class="pill pill-success">100% OT eligible</span>
+                </div>
+                <span class="secondary">{{ count(config('overtime.poya_dates', [])) }} Poya dates configured</span>
+            </li>
+        </ul>
+    </section>
+</div>
+
+<section class="panel" aria-labelledby="access-log-heading">
+    <div class="panel-heading">
+        <div>
+            <h2 id="access-log-heading">Recent GPS &amp; check-in activity</h2>
+            <p>Click any row with coordinates to focus it on the map</p>
         </div>
     </div>
-    <div class="toolbar">@include('dispatch.search', ['label' => 'Search sessions', 'placeholder' => 'Operator, device or location…'])</div>
-    <!-- Scrollable Table Wrapper -->
-    <div class="table-scroll admin-table-scroll" tabindex="0" role="region" aria-label="Table results">
-        <table class="w-full text-left border-collapse">
-            <thead class="bg-surface-container-low border-b border-outline-variant">
+    <div class="toolbar" style="border-top: 1px solid var(--line);">
+        @include('dispatch.search', ['label' => 'Search activity', 'placeholder' => 'Technician, job ID or address…'])
+    </div>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Access activity table">
+        <table style="min-width: 760px;">
+            <thead>
                 <tr>
-                    <th scope="col" class="px-6 py-4 text-[11px] text-outline">Timestamp</th>
-                    <th scope="col" class="px-6 py-4 text-[11px] text-outline">Technician</th>
-                    <th scope="col" class="px-6 py-4 text-[11px] text-outline">Device / Model</th>
-                    <th scope="col" class="px-6 py-4 text-[11px] text-outline">Unique ID (UUID)</th>
-                    <th scope="col" class="px-6 py-4 text-[11px] text-outline">Location</th>
-                    <th scope="col" class="px-6 py-4 text-[11px] text-outline text-center">Security Status</th>
-                    <th scope="col" class="px-6 py-4 text-[11px] text-outline text-right">Actions</th>
+                    <th scope="col">Technician</th>
+                    <th scope="col">Activity / Job</th>
+                    <th scope="col">Coordinates</th>
+                    <th scope="col">Timestamp (SL)</th>
+                    <th scope="col">Status</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-outline-variant">
-                <!-- Row 1: Flagged/Suspicious -->
-                <tr class="hover:bg-white/[0.02] transition-colors">
-                    <td class="px-6 py-4 text-body-sm text-on-surface">2026-07-08 14:32:01</td>
-                    <td class="px-6 py-4">
-                        <div class="flex items-center gap-2">
-                            <div class="h-8 w-8 rounded-md bg-surface-container-low text-primary flex items-center justify-center font-bold text-xs border border-outline-variant">MC</div>
-                            <span class="font-semibold text-on-surface">Marcus Chen</span>
-                        </div>
-                    </td>
-                    <td class="px-6 py-4">
-                        <div class="flex items-center gap-1">
-                            <span aria-hidden="true" class="material-symbols-outlined text-md text-outline">smartphone</span>
-                            <span class="text-on-surface">iPhone 15 Pro</span>
-                        </div>
-                    </td>
-                    <td class="px-6 py-4 text-body-sm text-outline">f83e-a12b-c90d</td>
-                    <td class="px-6 py-4 text-on-surface-variant">Chicago, IL</td>
-                    <td class="px-6 py-4 text-center">
-                        <div class="inline-flex items-center gap-1 bg-error/10 text-error px-3 py-1 rounded-md border border-error/20">
-                            <span aria-hidden="true" class="material-symbols-outlined text-[16px]">warning</span>
-                            <span class="text-[10px] font-bold">Flagged</span>
-                        </div>
-                    </td>
-                    <td class="px-6 py-4 text-right">
-                        <div class="flex justify-end gap-1">
-                            <button class="p-2 text-error hover:bg-error/10 rounded-lg transition-colors" title="Lock Account" onclick="alert('Account Locked')" aria-label="Lock account">
-                                <span aria-hidden="true" class="material-symbols-outlined">lock</span>
-                            </button>
-                            <button class="p-2 text-on-surface-variant hover:bg-white/5 rounded-lg transition-colors" title="View Details" onclick="alert('Session details...')" aria-label="View session details">
-                                <span aria-hidden="true" class="material-symbols-outlined">visibility</span>
-                            </button>
-                        </div>
-                    </td>
-                </tr>
-                <!-- Row 2: New Device -->
-                <tr class="hover:bg-white/[0.02] transition-colors">
-                    <td class="px-6 py-4 text-body-sm text-on-surface">2026-07-08 14:28:45</td>
-                    <td class="px-6 py-4">
-                        <div class="flex items-center gap-2">
-                            <div class="h-8 w-8 rounded-md bg-surface-container-low text-primary flex items-center justify-center font-bold text-xs border border-outline-variant">ER</div>
-                            <span class="font-semibold text-on-surface">Elena Rodriguez</span>
-                        </div>
-                    </td>
-                    <td class="px-6 py-4">
-                        <div class="flex items-center gap-1">
-                            <span aria-hidden="true" class="material-symbols-outlined text-md text-outline">laptop_mac</span>
-                            <span class="text-on-surface">MacBook Pro 14"</span>
-                        </div>
-                    </td>
-                    <td class="px-6 py-4 text-body-sm text-outline">a921-f3b0-22e1</td>
-                    <td class="px-6 py-4 text-on-surface-variant">Austin, TX</td>
-                    <td class="px-6 py-4 text-center">
-                        <div class="inline-flex items-center gap-1 bg-secondary/10 text-secondary px-3 py-1 rounded-md border border-secondary/20 border-secondary-fixed-dim">
-                            <span aria-hidden="true" class="material-symbols-outlined text-[16px]">new_releases</span>
-                            <span class="text-[10px] font-bold">New Device</span>
-                        </div>
-                    </td>
-                    <td class="px-6 py-4 text-right">
-                        <div class="flex justify-end gap-2 items-center">
-                            <button class="px-3 py-1 border border-secondary text-secondary text-[10px] rounded hover:bg-secondary/5 transition-colors font-bold" onclick="alert('Authorized Device')">Authorize</button>
-                            <button class="p-2 text-on-surface-variant hover:bg-white/5 rounded-lg transition-colors" onclick="alert('Device logged out')" aria-label="Sign out device">
-                                <span aria-hidden="true" class="material-symbols-outlined">logout</span>
-                            </button>
-                        </div>
-                    </td>
-                </tr>
-                <!-- Row 3: Verified -->
-                <tr class="hover:bg-white/[0.02] transition-colors">
-                    <td class="px-6 py-4 text-body-sm text-on-surface">2026-07-08 14:15:20</td>
-                    <td class="px-6 py-4">
-                        <div class="flex items-center gap-2">
-                            <div class="h-8 w-8 rounded-md bg-surface-container-low text-primary flex items-center justify-center font-bold text-xs border border-outline-variant">DW</div>
-                            <span class="font-semibold text-on-surface">David Wilson</span>
-                        </div>
-                    </td>
-                    <td class="px-6 py-4">
-                        <div class="flex items-center gap-1">
-                            <span aria-hidden="true" class="material-symbols-outlined text-md text-outline">tablet_android</span>
-                            <span class="text-on-surface">Samsung Galaxy Tab S9</span>
-                        </div>
-                    </td>
-                    <td class="px-6 py-4 text-body-sm text-outline">b222-7777-a1x2</td>
-                    <td class="px-6 py-4 text-on-surface-variant">Denver, CO</td>
-                    <td class="px-6 py-4 text-center">
-                        <div class="inline-flex items-center gap-1 bg-green-500/10 text-green-800 px-3 py-1 rounded-md border border-green-500/20">
-                            <span aria-hidden="true" class="material-symbols-outlined text-[16px]">verified</span>
-                            <span class="text-[10px] font-bold">Verified</span>
-                        </div>
-                    </td>
-                    <td class="px-6 py-4 text-right">
-                        <div class="flex justify-end gap-1">
-                            <button class="p-2 text-on-surface-variant hover:bg-white/5 rounded-lg transition-colors" aria-label="More actions">
-                                <span aria-hidden="true" class="material-symbols-outlined">more_vert</span>
-                            </button>
-                        </div>
-                    </td>
-                </tr>
+            <tbody id="accessTableBody">
+                <tr><td colspan="5" class="table-message">Loading access activity…</td></tr>
             </tbody>
         </table>
     </div>
-    <!-- Pagination -->
-    <div class="px-6 py-4 border-t border-outline-variant flex items-center justify-between bg-white/[0.01]">
-        <span class="text-body-sm text-outline">Showing 3 of 288 active sessions</span>
-        <div class="flex items-center gap-1">
-            <button class="p-1 border border-outline-variant rounded hover:bg-white/5 transition-colors disabled:opacity-30" disabled aria-label="Previous page">
-                <span aria-hidden="true" class="material-symbols-outlined">chevron_left</span>
-            </button>
-            <div class="flex gap-1">
-                <button class="w-8 h-8 bg-secondary text-on-secondary rounded">1</button>
-                <button class="w-8 h-8 hover:bg-white/5 rounded text-on-surface">2</button>
-                <button class="w-8 h-8 hover:bg-white/5 rounded text-on-surface">3</button>
-            </div>
-            <button class="p-1 border border-outline-variant rounded hover:bg-white/5 transition-colors" aria-label="Next page">
-                <span aria-hidden="true" class="material-symbols-outlined">chevron_right</span>
-            </button>
-        </div>
-    </div>
-</section>
-
-<!-- Bottom Detail Grid -->
-<section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-    <!-- Login Geo-Map -->
-    <div class="panel rounded-lg p-6 flex flex-col h-[400px]">
-        <div class="flex items-center justify-between mb-4">
-            <div>
-                <h2 class="text-headline-sm text-on-surface font-semibold">Live Access Heatmap</h2>
-                <p class="text-body-sm text-outline">Active sessions by geographical density</p>
-            </div>
-            <button class="p-2 hover:bg-white/5 rounded-md text-on-surface" aria-label="Expand map">
-                <span aria-hidden="true" class="material-symbols-outlined">fullscreen</span>
-            </button>
-        </div>
-        <div class="flex-1 rounded-lg bg-surface-container-low overflow-hidden relative">
-            <div class="absolute inset-0 bg-cover bg-center opacity-70" style="background-image: url('https://www.gstatic.com/labs-code/stitch/stitch-placeholder-300x300.svg')">
-            </div>
-            <!-- Hotspots -->
-            <div class="absolute top-1/4 left-1/4 w-8 h-8 bg-secondary/30 rounded-md"></div>
-            <div class="absolute top-1/4 left-1/4 w-4 h-4 bg-secondary rounded-md border-2 border-white"></div>
-            <!-- Map Overlay Controls -->
-            <div class="absolute top-4 right-4 flex flex-col gap-2">
-                <button class="w-8 h-8 bg-surface-container-low border border-outline-variant rounded flex items-center justify-center hover:bg-white/10 text-on-surface" aria-label="Zoom in">
-                    <span aria-hidden="true" class="material-symbols-outlined text-sm">add</span>
-                </button>
-                <button class="w-8 h-8 bg-surface-container-low border border-outline-variant rounded flex items-center justify-center hover:bg-white/10 text-on-surface" aria-label="Zoom out">
-                    <span aria-hidden="true" class="material-symbols-outlined text-sm">remove</span>
-                </button>
-            </div>
-        </div>
-    </div>
-    <!-- Security Recommendations -->
-    <div class="panel rounded-lg p-6 flex flex-col h-[400px]">
-        <h2 class="text-headline-sm text-on-surface mb-4 font-semibold">Security Health Check</h2>
-        <div class="flex-1 space-y-4 overflow-y-auto pr-1">
-            <div class="p-4 bg-surface-container-low border border-outline-variant rounded-lg flex items-start gap-4">
-                <div class="w-10 h-10 bg-primary/10 rounded-md flex items-center justify-center shrink-0">
-                    <span aria-hidden="true" class="material-symbols-outlined text-primary">key</span>
-                </div>
-                <div>
-                    <h5 class="font-bold text-on-surface">Force MFA Reset</h5>
-                    <p class="text-body-sm text-outline mb-2">8% of technician accounts haven't refreshed their Multi-Factor credentials in 90+ days.</p>
-                    <button class="text-secondary text-[11px] hover:underline font-semibold">Execute Policy Update</button>
-                </div>
-            </div>
-            <div class="p-4 bg-surface-container-low border border-outline-variant rounded-lg flex items-start gap-4">
-                <div class="w-10 h-10 bg-error/10 rounded-md flex items-center justify-center shrink-0">
-                    <span aria-hidden="true" class="material-symbols-outlined text-error">cloud_off</span>
-                </div>
-                <div>
-                    <h5 class="font-bold text-on-surface">Unauthorized IP Range</h5>
-                    <p class="text-body-sm text-outline mb-2">Detected 3 login attempts from a known proxy network. Recommend IP Blacklisting.</p>
-                    <button class="text-error text-[11px] hover:underline font-semibold">Manage Blocklist</button>
-                </div>
-            </div>
-        </div>
+    <div class="table-footer">
+        <span id="accessShowingText" role="status">Loading…</span>
     </div>
 </section>
 @endsection
 
 @section('scripts')
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
-    // Search filter for table linked to layout search input
-    document.getElementById('globalSearchInput').addEventListener('input', (e) => {
-        const val = e.target.value.toLowerCase();
-        const rows = document.querySelectorAll('tbody tr');
-        rows.forEach(row => {
-            const text = row.innerText.toLowerCase();
-            row.style.display = text.includes(val) ? '' : 'none';
-        });
+    const colomboCenter = [6.9271, 79.8612];
+    const dateTimeFormat = new Intl.DateTimeFormat(undefined, {
+        timeZone: 'Asia/Colombo', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
     });
 
-    // Hover effects on stat cards
-    const statCards = [
-        document.getElementById('statCardDevices'),
-        document.getElementById('statCardAttempts'),
-        document.getElementById('statCardRegistrations')
-    ];
-    statCards.forEach(card => {
-        if (!card) return;
-        card.addEventListener('mouseenter', () => {
-            card.style.transform = 'translateY(-2px)';
-            card.style.transition = 'all 0.2s ease-in-out';
+    let accessMap;
+    let markerGroup;
+    let allTechnicians = [];
+    let allLogs = [];
+    let markerRefs = new Map();
+
+    if (window.L) {
+        accessMap = L.map('accessMap', { scrollWheelZoom: false }).setView(colomboCenter, 12);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        }).addTo(accessMap);
+        markerGroup = L.featureGroup().addTo(accessMap);
+    }
+
+    function validCoords(lat, lng) {
+        if (lat == null || lng == null || lat === '' || lng === '') return null;
+        const nLat = Number(lat);
+        const nLng = Number(lng);
+        return Number.isFinite(nLat) && Number.isFinite(nLng) && Math.abs(nLat) <= 90 && Math.abs(nLng) <= 180
+            ? [nLat, nLng] : null;
+    }
+
+    function initials(name) {
+        const parts = String(name || 'T').trim().split(/\s+/);
+        return parts.length >= 2
+            ? (parts[0][0] + parts[1][0]).toUpperCase()
+            : parts[0].substring(0, 2).toUpperCase();
+    }
+
+    function fitAllMarkers() {
+        const layers = [];
+        markerGroup?.eachLayer(layer => {
+            const ll = layer.getLatLng?.();
+            if (ll && (Math.abs(ll.lat) > 0.01 || Math.abs(ll.lng) > 0.01)) {
+                layers.push(layer);
+            }
         });
-        card.addEventListener('mouseleave', () => {
-            card.style.transform = 'translateY(0)';
-        });
+        if (layers.length) {
+            accessMap.fitBounds(L.featureGroup(layers).getBounds(), { padding: [32, 32], maxZoom: 15 });
+        } else {
+            const bounds = markerGroup?.getBounds();
+            if (bounds?.isValid()) accessMap.fitBounds(bounds, { padding: [32, 32], maxZoom: 15 });
+        }
+    }
+
+    document.getElementById('fitAccessMapBtn').addEventListener('click', fitAllMarkers);
+    document.getElementById('mapLayerFilter').addEventListener('change', renderMap);
+    document.getElementById('globalSearchInput').addEventListener('input', renderTable);
+
+    async function loadAccessData() {
+        const errEl = document.getElementById('settings-error');
+        const btn = document.getElementById('refreshSettingsBtn');
+        errEl.hidden = true;
+        btn.disabled = true;
+        try {
+            const [techs, logs] = await Promise.all([
+                Dispatch.request('/api/v1/admin/users/technicians'),
+                Dispatch.request('/api/v1/admin/logs/time-tracking'),
+            ]);
+            allTechnicians = Array.isArray(techs) ? techs : [];
+            allLogs = Array.isArray(logs) ? logs : [];
+            updateKpis();
+            renderMap();
+            renderTable();
+        } catch (err) {
+            console.error('Error loading access data:', err);
+            errEl.hidden = false;
+            document.getElementById('accessTableBody').innerHTML = Dispatch.rowMessage(5, 'Access data unavailable.');
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function updateKpis() {
+        const trackedTechs = allTechnicians.filter(t => validCoords(t.lastLat, t.lastLng) !== null).length;
+        const onDuty = allTechnicians.filter(t => t.currentStatus === 'on_duty').length;
+        const checkInsWithGps = allLogs.filter(l => validCoords(l.checkInLat, l.checkInLng) !== null).length;
+        const flagged = allLogs.filter(l => l.deviceTamperFlag).length;
+
+        document.getElementById('statTrackedTechs').textContent = trackedTechs;
+        document.getElementById('statTechTotal').textContent = `Out of ${allTechnicians.length} technicians`;
+        document.getElementById('statOnDutyTechs').textContent = onDuty;
+        document.getElementById('statCheckIns').textContent = checkInsWithGps;
+        const flaggedEl = document.getElementById('statFlaggedLocations');
+        flaggedEl.textContent = flagged;
+        flaggedEl.classList.toggle('metric-danger', flagged > 0);
+    }
+
+    function renderMap() {
+        if (!accessMap || !markerGroup) return;
+        markerGroup.clearLayers();
+        markerRefs.clear();
+
+        const layer = document.getElementById('mapLayerFilter').value;
+        let count = 0;
+
+        if (layer === 'all' || layer === 'technicians') {
+            allTechnicians.forEach(tech => {
+                const coords = validCoords(tech.lastLat, tech.lastLng);
+                if (!coords) return;
+                count++;
+                const marker = L.circleMarker(coords, {
+                    radius: 8,
+                    color: '#2451bf',
+                    fillColor: '#2451bf',
+                    fillOpacity: 0.85,
+                    weight: 2,
+                }).bindPopup(`
+                    <strong>${Dispatch.escape(tech.name)}</strong><br>
+                    Status: ${tech.currentStatus === 'on_duty' ? 'On duty' : 'Off duty'}<br>
+                    ${tech.lastLocationUpdatedAt ? 'Updated: ' + Dispatch.escape(dateTimeFormat.format(new Date(tech.lastLocationUpdatedAt))) : 'Live GPS'}
+                `).addTo(markerGroup);
+                markerRefs.set(`tech-${tech.id}`, marker);
+            });
+        }
+
+        if (layer === 'all' || layer === 'checkins' || layer === 'flagged') {
+            allLogs.forEach(log => {
+                if (layer === 'flagged' && !log.deviceTamperFlag) return;
+                const coords = validCoords(log.checkInLat, log.checkInLng);
+                if (!coords) return;
+                count++;
+                const color = log.deviceTamperFlag ? '#991b1b' : '#166534';
+                const marker = L.circleMarker(coords, {
+                    radius: 7,
+                    color,
+                    fillColor: color,
+                    fillOpacity: 0.8,
+                    weight: 2,
+                }).bindPopup(`
+                    <strong>#JOB-${Dispatch.escape(String(log.jobId))} · ${Dispatch.escape(log.technician?.name || 'Technician')}</strong><br>
+                    ${Dispatch.escape(log.job?.serviceAddress || '')}<br>
+                    ${log.checkInTime ? 'Check-in: ' + Dispatch.escape(dateTimeFormat.format(new Date(log.checkInTime))) : ''}<br>
+                    Status: ${log.deviceTamperFlag ? 'Tamper alert' : 'Verified'}
+                `).addTo(markerGroup);
+                markerRefs.set(`log-${log.id}`, marker);
+            });
+        }
+
+        document.getElementById('fitAccessMapBtn').disabled = count === 0;
+        document.getElementById('accessMapSummary').textContent = count > 0
+            ? `${count} GPS ${count === 1 ? 'marker' : 'markers'} plotted`
+            : 'No GPS coordinates recorded yet for this filter';
+
+        if (count > 0) fitAllMarkers();
+        else accessMap.setView(colomboCenter, 12);
+    }
+
+    function renderTable() {
+        const q = document.getElementById('globalSearchInput').value.trim().toLowerCase();
+        const tbody = document.getElementById('accessTableBody');
+
+        const rows = [
+            ...allLogs.map(log => ({
+                key: `log-${log.id}`,
+                tech: log.technician?.name || 'Unknown',
+                activity: `#JOB-${log.jobId}`,
+                sub: log.job?.serviceAddress || 'Job check-in',
+                coords: validCoords(log.checkInLat, log.checkInLng),
+                time: log.checkInTime ? dateTimeFormat.format(new Date(log.checkInTime)) : 'N/A',
+                sortAt: log.checkInTime ? new Date(log.checkInTime).getTime() : 0,
+                pill: log.deviceTamperFlag
+                    ? '<span class="pill pill-danger">Tamper alert</span>'
+                    : '<span class="pill pill-success">Verified</span>',
+            })),
+            ...allTechnicians.filter(t => validCoords(t.lastLat, t.lastLng)).map(tech => ({
+                key: `tech-${tech.id}`,
+                tech: tech.name,
+                activity: 'Live GPS ping',
+                sub: tech.currentStatus === 'on_duty' ? 'On duty' : 'Off duty',
+                coords: validCoords(tech.lastLat, tech.lastLng),
+                time: tech.lastLocationUpdatedAt ? dateTimeFormat.format(new Date(tech.lastLocationUpdatedAt)) : 'N/A',
+                sortAt: tech.lastLocationUpdatedAt ? new Date(tech.lastLocationUpdatedAt).getTime() : 0,
+                pill: tech.currentStatus === 'on_duty'
+                    ? '<span class="pill pill-accent">On duty</span>'
+                    : '<span class="pill pill-neutral">Off duty</span>',
+            })),
+        ].sort((a, b) => b.sortAt - a.sortAt)
+         .filter(item => !q || item.tech.toLowerCase().includes(q) || item.activity.toLowerCase().includes(q) || item.sub.toLowerCase().includes(q));
+
+        document.getElementById('accessShowingText').textContent = `Showing ${rows.length} ${rows.length === 1 ? 'record' : 'records'}`;
+
+        if (!rows.length) {
+            tbody.innerHTML = Dispatch.rowMessage(5, 'No matching GPS or check-in activity.');
+            return;
+        }
+
+        tbody.innerHTML = rows.map(item => `
+            <tr data-marker-key="${Dispatch.escape(item.key)}" style="${item.coords ? 'cursor: pointer;' : ''}">
+                <td>
+                    <div class="tech-cell">
+                        <div class="avatar-badge" aria-hidden="true">${Dispatch.escape(initials(item.tech))}</div>
+                        <div class="tech-meta"><strong>${Dispatch.escape(item.tech)}</strong></div>
+                    </div>
+                </td>
+                <td>
+                    <span class="record-id">${Dispatch.escape(item.activity)}</span>
+                    <span class="secondary cell-address">${Dispatch.escape(item.sub)}</span>
+                </td>
+                <td class="nowrap">${item.coords ? `${item.coords[0].toFixed(4)}, ${item.coords[1].toFixed(4)}` : '<span class="secondary">No GPS</span>'}</td>
+                <td class="nowrap">${Dispatch.escape(item.time)}</td>
+                <td>${item.pill}</td>
+            </tr>
+        `).join('');
+    }
+
+    document.getElementById('accessTableBody').addEventListener('click', event => {
+        const row = event.target.closest('tr[data-marker-key]');
+        if (!row || !accessMap) return;
+        const marker = markerRefs.get(row.dataset.markerKey);
+        if (!marker) return;
+        accessMap.setView(marker.getLatLng(), 15);
+        marker.openPopup();
     });
+
+    loadAccessData();
 </script>
 @endsection
